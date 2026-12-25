@@ -1,26 +1,15 @@
-// The four friends: bodies, clothes and every movement. The heads come from heads.js.
-//   const toys = await makeToys(stage, kit); toys.james.wear('beach'); toys.james.act('dance'); toys.james.act('jump', { sec: 0.42, power: 1 });
-// Each has one skeleton, one set of clothes per place (two or three meshes) and about fifty numbers that say how the body stands.
-// An act only writes down where these numbers want to be. Springs bring them there: hips first, then chest, head, arms, hands. So nothing ever jumps and everything overlaps.
-//   loops: idle dance cheer wave sit hang tpose float stand selfie hug lean        one shots: crouch jump land flail wobble hit shiver
-//   act(name, { sec, power, side, at, snap, spin })   side: -1 | 1, picture left or right (wave, selfie, hug, lean, wobble)   snap: be there at once
-//      at: a number is a delay in seconds, [x, y, z] is a point (in the space the root lives in) that the hand reaches for (selfie, wave)   spin: true | false, else now and then
-//   sit: the seat is at root y 0. float: the water is at root y 0. hang: the rail is at root (0, 0, 0)
 const { sin, cos, abs, min, max, exp, sqrt, floor, acos, atan2, sign, PI } = Math, TAU = PI * 2;
 const clamp = (v, a = 0, b = 1) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, soft = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const WHO = ['justin', 'cece', 'svetlana', 'james'];
 
-// the joints of a toy that stands with its arms straight out (yes, a T pose)
 const HIP = 0.215, WAIST = 0.31, NECK = 0.53, SHOULDER = 0.44, UPPER = 0.13, FORE = 0.115, PALM = 0.042, THIGH = 0.195, KNEE = 0.118, ANKLE = 0.042;
 const B = { hips: 0, chest: 1, neck: 2, armL: 3, foreL: 4, handL: 5, armR: 6, foreR: 7, handR: 8, legL: 9, shinL: 10, footL: 11, legR: 12, shinR: 13, footR: 14, charm: 15, hemF: 16, hemB: 17, hemL: 18, hemR: 19 };
-// skin and deep (skin in the shade) are the ones of heads.js. sh: where the arms begin. chest, waist, hip: half width, half depth, forward. arm, leg, mitt, neck: how thick
 const BUILD = {
   justin: { size: 1.0, sh: 0.15, chest: [0.163, 0.114, 0.004], waist: [0.137, 0.103, 0.004], hip: [0.141, 0.108, 0], arm: 0.05, leg: 0.056, mitt: 0.041, neck: 0.054, gap: 0.077, skin: '#dfa97f', deep: '#c4704a' },
   cece: { size: 0.95, sh: 0.118, chest: [0.127, 0.1, 0.01], waist: [0.102, 0.086, 0.004], hip: [0.138, 0.112, -0.004], arm: 0.037, leg: 0.049, mitt: 0.034, neck: 0.04, gap: 0.066, skin: '#e0aa85', deep: '#c8714e' },
   svetlana: { size: 0.985, sh: 0.118, chest: [0.126, 0.097, 0.009], waist: [0.097, 0.082, 0.003], hip: [0.132, 0.107, -0.004], arm: 0.035, leg: 0.046, mitt: 0.033, neck: 0.039, gap: 0.064, skin: '#fcd2b5', deep: '#ea9c7e' },
   james: { size: 1.01, sh: 0.162, chest: [0.176, 0.125, 0.004], waist: [0.158, 0.122, 0.01], hip: [0.152, 0.118, 0.002], arm: 0.055, leg: 0.06, mitt: 0.044, neck: 0.06, gap: 0.082, skin: '#fac8aa', deep: '#e88f70' },
 };
-// how fast (swings a second) and how tightly (1: no swinging at all) every number follows
 const SPRINGS = [['hx hy hz', 6, 0.62], ['hrx hry hrz', 5, 0.6], ['sq', 4.4, 0.4], ['crx cry crz', 4.3, 0.55], ['nrx nry nrz', 3.5, 0.48], ['La Ra Lf Rf', 3.5, 0.5], ['Lt Rt', 4, 0.75], ['Lb Rb', 3.1, 0.45], ['Lw Rw', 2.8, 0.35], ['Ls Rs', 5, 0.7],
   ['Lx Ly Lz Lp Rx Ry Rz Rp', 10, 0.85], ['ox oy oz orx ory orz fr', 3.6, 0.72], ['lx lz', 3.4, 0.6], ['Li Ri', 4, 0.85]].map(([k, f, z]) => [k.split(' '), f * TAU, z]);
 const KEYS = SPRINGS.flatMap((s) => s[0]), REST = { ...Object.fromEntries(KEYS.map((k) => [k, 0])), La: 0.3, Ra: 0.3, Lb: 0.3, Rb: 0.3, Lf: 0.06, Rf: 0.06, k: 1, mouth: 0.35, wide: 0, flare: 0, wind: 0 };
@@ -29,10 +18,8 @@ const ONCE = { crouch: 0.3, jump: 0.42, land: 0.35, flail: 0.9, wobble: 1.2, hit
 export async function makeToys(stage, kit) {
   const { THREE } = stage, X1 = new THREE.Vector3(1, 0, 0), Y1 = new THREE.Vector3(0, 1, 0), Z1 = new THREE.Vector3(0, 0, 1);
   const v = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), m = new THREE.Matrix4(), m2 = new THREE.Matrix4();
-  let makeHead = null; try { ({ makeHead } = await import('./heads.js')); } catch (e) { if (!/Failed to fetch/.test(e.message)) console.warn('heads.js: ' + e.message); }
+  let makeHead = null; try { ({ makeHead } = await import('./heads.js').catch(() => import('./heads.js?2'))); } catch (e) { if (!/Failed to fetch/.test(e.message)) console.warn('heads.js: ' + e.message); }
 
-  // ------------------------------------------------------------------ shapes that can bend
-  // a soft closed shape from rings, bottom to top: [y, half width, half depth, z]. u goes around from the back, the front is u 0.5
   function loft(rows, { n = 18, m: steps = 3, box = 2, warp = null, from = 0, to = 1 } = {}) {
     const get = (i, k) => { const r = rows[clamp(i, 0, rows.length - 1)]; return r[k] ?? (k === 2 ? r[1] : 0); }, R = [], P = [], U = [], I = [], w = n + 1, full = to - from >= 1, e = 2 / box;
     for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < steps; j++) { const t = j / steps; R.push([0, 1, 2, 3].map((k) => { const a = get(i - 1, k), b = get(i, k), c = get(i + 1, k), d = get(i + 2, k); return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); })); }
@@ -46,7 +33,6 @@ export async function makeToys(stage, kit) {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g;
   }
-  // one painted piece of a body. bones: one bone, or f(x, y, z) -> [bone, share, bone, share, ...]. map: where on the picture of the clothes it takes its pattern from (nothing: plain)
   function bit(g, colour, bones, map) {
     const p = g.attributes.position, u = g.attributes.uv, n = p.count, U = new Float32Array(n * 2), I = new Uint16Array(n * 4), W = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), o = typeof bones === 'function' ? bones(x, y, z) : [bones, 1]; U.set(map ? map(u.getX(i), x, y, z) : [0.5, 0.05], i * 2); for (let j = 0; j < o.length; j += 2) { I[i * 4 + j / 2] = o[j]; W[i * 4 + j / 2] = o[j + 1]; } }
@@ -54,7 +40,6 @@ export async function makeToys(stage, kit) {
   }
   const melt = (list) => { const g = kit.join(list), n = g.attributes.position.count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4); let o = 0; for (const p of list) { I.set(p.tie[0], o); W.set(p.tie[1], o); o += p.tie[0].length; } g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); return g; };
 
-  // ------------------------------------------------------------------ the picture of an outfit, 512 x 512: chest and dress above, arms below left, legs below right, the last rows stay white
   const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'], FLAKE = ['#..#..#', '.#.#.#.', '..###..', '#######', '..###..', '.#.#.#.', '#..#..#'], TREE = ['...#...', '..###..', '.#####.', '..###..', '.#####.', '#######', '...#...'];
   const sheet = (draw) => kit.texture(kit.canvas(512, 512, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 512); draw(g); }));
   const fill = (g, c, x = 0, y = 0, w = 512, h = 256) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
@@ -70,17 +55,14 @@ export async function makeToys(stage, kit) {
   };
   const sweater = (c, zig, pic, seed) => (g) => { fill(g, c); fill(g, c, 0, 256, 256, 192); stitches(g, 'rgba(0,0,0,.10)', 0, 0, 512, 256); stitches(g, 'rgba(0,0,0,.10)', 0, 256, 256, 192); zigzag(g, zig, 62); zigzag(g, zig, 176); pic(g); zigzag(g, zig, 318, 8, 9, 256); fill(g, zig, 0, 300, 256, 6); fill(g, zig, 0, 350, 256, 6); };
 
-  // ------------------------------------------------------------------ the wardrobe: who, look -> { skin, cloth, shine } lists of pieces and the picture for them
   function dress(who, look) {
     const P = BUILD[who], skin = [], cloth = [], shine = [], x0 = P.sh, SIDES = [[1, 'L'], [-1, 'R']], girl = who === 'cece' || who === 'svetlana'; let picture = null, shineLook = 'metal';
     const onTop = (u, x, y) => [u, 0.5 + 0.5 * clamp((y - 0.2) / 0.32, 0.06, 0.99)], onDress = (u, x, y) => [u, 0.5 + 0.5 * clamp((y - 0.08) / 0.37, 0.06, 0.99)], onArm = (u, x) => [0.01 + u * 0.48, 0.125 + 0.375 * clamp((abs(x) - x0) / (UPPER + FORE), 0.05, 0.95)], onLeg = (u, x, y) => [0.515 + 0.47 * clamp(u), 0.125 + 0.375 * clamp((y - 0.03) / 0.27, 0.05, 0.95)];
     const tone = (c, lo = 0.74, y0 = 0.1, y1 = 0.45) => (x, y, z, nx, ny) => [c, mix(lo, 1, soft(y0, y1, y)) + 0.06 * ny], skinC = new THREE.Color(P.skin), deepC = new THREE.Color(P.deep), mixC = new THREE.Color(), shaded = (k) => mixC.copy(deepC).lerp(skinC, clamp(k)), flesh = (x, y, z, nx, ny) => shaded(0.86 + 0.22 * ny - (y < 0.3 ? 0.62 * soft(0.09, 0.19, y) : 0));
-    // which bones move what
     const torso = (x, y) => { const w = soft(0.25, 0.36, y); return [B.hips, 1 - w, B.chest, w]; };
     const hem = (y0, y1, k = 1) => (x, y, z) => { const w = soft(0.25, 0.36, y), h = k * (1 - soft(y0, y1, y)), a = (x * x) / (x * x + z * z * 1.4 + 1e-6); return [B.hips, (1 - w) * (1 - h), B.chest, w * (1 - h), z > 0 ? B.hemF : B.hemB, h * (1 - a), x > 0 ? B.hemL : B.hemR, h * a]; };
     const arm = (s) => (x) => { const w = soft(x0 + UPPER - 0.03, x0 + UPPER + 0.03, abs(x)); return [B['arm' + s], 1 - w, B['fore' + s], w]; };
     const leg = (s) => (x, y) => { const w = soft(KNEE - 0.024, KNEE + 0.024, y); return [B['leg' + s], w, B['shin' + s], 1 - w]; };
-    // how thick a bare arm is, t from the shoulder on
     const thick = (t) => { const T = [[0, 1], [0.03, 1.01], [0.08, 0.95], [0.13, 0.85], [0.165, 0.9], [0.21, 0.74], [0.25, 0.62]]; let i = 0; while (i < T.length - 2 && t > T[i + 1][0]) i++; return P.arm * mix(T[i][1], T[i + 1][1], clamp((t - T[i][0]) / (T[i + 1][0] - T[i][0]))); };
     const cap = (R) => [[-R * 0.995, 0.005], [-R * 0.92, R * 0.4], [-R * 0.71, R * 0.71], [-R * 0.38, R * 0.93], [0, R]];           // half a ball around the joint: a shoulder may turn any way
     const outward = (g, d) => kit.at(g, [d * x0, SHOULDER, 0], [0, 0, (-d * PI) / 2]);
@@ -92,7 +74,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
     const neck = () => skin.push(bit(loft([[0.455, 0.02], [0.46, P.neck], [0.5, P.neck * 0.98], [0.55, P.neck * 0.94], [0.56, 0.01]], { n: 14, m: 1 }), () => shaded(0.35), (x, y) => { const w = soft(0.49, 0.54, y); return [B.chest, 1 - w, B.neck, w]; }));
     const legs = () => { for (const [d, s] of SIDES) skin.push(bit(kit.at(loft([[0.03, 0.012], [0.034, P.leg * 0.55], [0.05, P.leg * 0.6], [0.085, P.leg * 0.82], [0.12, P.leg * 0.84], [0.17, P.leg], [0.205, P.leg * 0.95], [0.215, 0.01]], { n: 12, m: 2 }), [d * P.gap, 0, 0]), flesh, leg(s))); };
 
-    // a shirt: chest with a loose hem. sleeve: how far the sleeves go
     const shirt = (c, { grow = 0, low = 0.2, flap = 0.6, map = onTop, open = 0.062, wrap = null } = {}) => { const [a, b, cc] = [P.hip, P.waist, P.chest], g = 0.006 + grow;
       cloth.push(bit(loft([[low + 0.016, a[0] - 0.03, a[1] - 0.03, a[2]], [low, a[0] - 0.004 + grow, a[1] - 0.004 + grow, a[2]], [low + 0.008, a[0] + g, a[1] + g, a[2]], [0.3, b[0] + g + 0.004, b[1] + g + 0.004, b[2]], [0.37, mix(b[0], cc[0], 0.75) + g, mix(b[1], cc[1], 0.8) + g, cc[2]], [0.425, cc[0] + g, cc[1] + g * 0.6, cc[2]], [0.46, cc[0] * 0.95 + g, cc[1] * 0.86 + grow], [0.484, cc[0] * (girl ? 0.72 : 0.8) + grow, cc[1] * 0.66 + grow], [0.5, open + 0.016 + grow, open + 0.012 + grow], [0.507, open, open], [0.5, open - 0.014, open - 0.014]], { n: 24, m: 2, box: girl ? 2 : 2.25, ...wrap }), c, hem(0.2, 0.3, flap), map)); };
     const sleeves = (c, len, { grow = 0.011, puff = 0, cuff = null, map = null } = {}) => { for (const [d, s] of SIDES) { const e = thick(len) + grow, mid = len * 0.55;
@@ -101,7 +82,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
     const trousers = (c, low = 0.045, { wide = 0.008, map = null, cuffs = null } = {}) => { const [a, b] = [P.hip, P.waist];
       cloth.push(bit(loft([[0.158, 0.02], [0.162, a[0] * 0.55, a[1] * 0.55], [0.178, a[0] * 0.9, a[1] * 0.9, a[2]], [0.21, a[0] - 0.004, a[1] - 0.004, a[2]], [0.24, a[0] - 0.012, a[1] - 0.012, a[2]], [0.285, b[0] - 0.012, b[1] - 0.012]], { n: 24, m: 2, box: girl ? 2 : 2.25 }), c, B.hips, map));
       for (const [d, s] of SIDES) { const r = (y) => P.leg * mix(0.8, 1, soft(0.05, 0.17, y)) + wide * (y < 0.12 ? 1.25 : 1); cloth.push(bit(kit.at(loft([[low + 0.014, r(low) - 0.012], [low, r(low) - 0.002], [low + 0.006, r(low) + 0.004], [mix(low, 0.17, 0.5), r(mix(low, 0.17, 0.5)) + 0.003], [0.17, r(0.17)], [0.205, r(0.2) * 0.95], [0.222, 0.02]], { n: 14, m: 2 }), [d * P.gap, 0, 0]), c, leg(s), map)); } };
-    // a dress: skirt with folds, body, and what is needed for the shoulders
     const gown = (c, { low = 0.095, back = 0, flare = 0.06, top = 0.432, map = null, n = 40, pleats = 9, depth = 0.05, puffy = 0 } = {}) => { const [a, b, cc] = [P.hip, P.waist, P.chest], R = a[0] + flare, Z = a[1] + flare * 0.92, e = 0.006 + puffy;
       const g = loft([[0.22, a[0] - 0.03, a[1] - 0.03], [low + 0.03, R - 0.024, Z - 0.024], [low + 0.004, R - 0.012, Z - 0.012], [low, R - 0.002, Z - 0.002], [low + 0.01, R + 0.002, Z + 0.002], [mix(low, 0.25, 0.5), mix(R, a[0], 0.42), mix(Z, a[1], 0.42)], [0.25, a[0] + e, a[1] + e, a[2]], [0.313, b[0] + e, b[1] + e, b[2]], ...(top ? [[0.375, cc[0] * 0.96 + e, cc[1] * 0.98 + e, cc[2]], [top - 0.012, cc[0] + e, cc[1] + e, cc[2]], [top, cc[0] + e - 0.004, cc[1] + e - 0.004, cc[2]], [top - 0.004, cc[0] - 0.012, cc[1] - 0.012, cc[2]]] : [[0.33, b[0] - 0.01, b[1] - 0.01, b[2]]])],
         { n, m: 2, warp: (p, u) => { const h = 1 - soft(low, 0.25, p[1]), k = 1 + depth * h * cos(u * TAU * pleats); return [p[0] * k, p[1] - back * h * soft(0.1, -0.12, p[2]) + back * 0.35 * h * soft(0.02, 0.14, p[2]), p[2] * k]; } });
@@ -111,7 +91,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
     const bust = (top = 0.05) => { const c = P.chest; skin.push(bit(loft([[0.36, 0.03], [0.365, c[0] - 0.01, c[1] - 0.01, c[2]], [0.415, c[0] - 0.003, c[1] - 0.005, c[2]], [0.45, c[0] * 0.95, c[1] * 0.84, 0.002], [0.476, c[0] * 0.74, c[1] * 0.68], [0.498, top + 0.012, top + 0.008], [0.515, top - 0.02, top - 0.02]], { n: 22 }), (x, y, z, nx, ny) => shaded(0.95 - 0.75 * soft(0.47, 0.5, y) * soft(0.12, 0.05, abs(x)) - (z < 0 ? 0.15 : 0)), B.chest)); };
     const straps = (c, x = 0.066, r = 0.0075, y = 0.43) => { const z = P.chest[1]; for (const d of [1, -1]) cloth.push(bit(kit.tube([[d * x * 0.94, y - 0.01, z + 0.012], [d * x * 1.06, y + 0.028, z * 0.86 + 0.006], [d * x * 1.18, 0.482, z * 0.42], [d * x * 1.18, 0.489, 0], [d * x * 1.08, 0.47, -z * 0.55], [d * x, y - 0.01, -z + 0.004]], r, 16, 6), c, B.chest)); };
 
-    // shoes
     const each = (f) => { for (const [d, s] of SIDES) f(d * P.gap, B['foot' + s], d, s); }, k = girl ? 0.86 : 1;
     const shoe = (x, g = 0) => kit.at(loft([[0.003, 0.02 * k, 0.05 * k, 0.02], [0, 0.041 * k, 0.071 * k, 0.021], [0.01, 0.0465 * k, 0.0775 * k, 0.021], [0.024, 0.0465 * k, 0.0775 * k, 0.021], [0.028, 0.0435 * k + g, 0.0735 * k + g, 0.02], [0.046, 0.042 * k + g, 0.066 * k + g, 0.014], [0.062, 0.037 * k + g, 0.052 * k + g, 0.002], [0.078, 0.034 * k + g, 0.038 * k + g, -0.01], [0.088, 0.031 * k + g, 0.033 * k + g, -0.013], [0.086, 0.022 * k, 0.024 * k, -0.013]], { n: 18, m: 2, box: 2.5 }), [x, 0, 0]);      // one soft shape: a thick sole, low at the toes, high at the heel
     const sneakers = (c, sole = '#f4f2ee', toe = null) => each((x, b) => cloth.push(bit(shoe(x), (px, py, pz, nx, ny) => (py < 0.026 ? [sole, 0.8 + py * 9] : toe && (pz > 0.066 * k || py > 0.08) ? toe : [c, 0.88 + 0.14 * ny]), b)));
@@ -120,7 +99,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
       for (const z of bands) cloth.push(bit(kit.at(kit.ring(0.036 * k, 0.0065, 12, 6, PI), [x, 0.016, z * k + 0.004], [-0.12, 0, 0], [1, 1.12 - z * 2.6, wide]), c, b)); if (heel) cloth.push(bit(kit.at(kit.ring(0.036 * k, 0.007, 14, 6), [x, 0.056, -0.012], [PI / 2 - 0.1, 0, 0], [1, 1.05, 1.5]), c, b)); });
     const boots = (c, sole = '#2a2320', high = 0.1, fur = null) => each((x, b, d, s) => { cloth.push(bit(shoe(x, 0.002), (px, py, pz, nx, ny) => (py < 0.026 ? sole : [c, 0.86 + 0.16 * ny]), b), bit(kit.at(loft([[0.03, 0.02], [0.035, 0.04 * k], [0.06, 0.041 * k], [high, 0.044 * k + 0.004], [high + 0.006, 0.038 * k], [high + 0.002, 0.02]], { n: 13, m: 1 }), [x, 0, -0.006]), c, high > 0.09 ? leg(s) : b)); if (fur) cloth.push(bit(kit.at(kit.ring(0.041 * k, 0.014, 14, 7), [x, high, -0.004], [PI / 2, 0, 0]), fur, leg(s))); });
 
-    // around the neck and the wrist
     const charm = (cord, thing, y = 0.352, r = 0.0055) => { const z = P.chest[1] + 0.022, w = P.neck + 0.018; shine.push(bit(kit.tube([[0, 0.505, -w], [w * 0.95, 0.51, -w * 0.3], [w * 0.98, 0.492, w * 0.62], [w * 0.55, 0.43, z - 0.014], [0.006, y + 0.03, z], [0, y + 0.024, z], [-0.006, y + 0.03, z], [-w * 0.55, 0.43, z - 0.014], [-w * 0.98, 0.492, w * 0.62], [-w * 0.95, 0.51, -w * 0.3]], r, 40, 5, true), cord, B.charm)); for (const [g, c] of thing) shine.push(bit(kit.at(g, [0, y, z + 0.004], [-0.06, 0, 0]), c, B.charm)); };
     const chain = (c, y, r) => { const z = P.chest[1], w = P.neck + 0.03, q = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, f = (cos(a) + 1) / 2; q.push([sin(a) * w * mix(0.9, 1.05, f), mix(0.512, y, f ** 1.6), mix(-0.05, z + 0.017, soft(0, 0.8, f))]); } shine.push(bit(kit.tube(q, r, 52, 5, true), (x, py, pz) => [c, 0.72 + 0.28 * sign(sin(atan2(x, pz) * 26))], B.chest)); };       // a chain lies on the chest
     const watch = (c = '#17181c', face = '#3b4a66') => { const x = x0 + UPPER + FORE - 0.014, r = thick(0.23) + 0.006; shine.push(bit(kit.at(kit.ring(r, 0.008, 16, 6), [x, SHOULDER, 0], [0, PI / 2, 0], [1, 1, 1.5]), c, B.foreL), bit(kit.at(kit.rbox(0.03, 0.012, 0.032, 0.006), [x, SHOULDER + r + 0.004, 0]), c, B.foreL), bit(kit.at(kit.rbox(0.022, 0.006, 0.024, 0.003), [x, SHOULDER + r + 0.011, 0]), face, B.foreL)); };
@@ -166,7 +144,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
         xmas() { picture = sweater('#d42a34', '#fff6ea', (g) => { for (let i = 0; i < 7; i++) pixels(g, FLAKE, '#fff6ea', 256 - 28 + (i - 3) * 73, 98); }, 2); jumper('#d42a34', '#b01f2a'); trousers(tone('#333a48', 0.8, 0.04, 0.2), 0.05); boots('#6b4427'); },
       },
     };
-    // parts that several outfits share
     function tank() { shirt(tone('#ffffff', 0.8), { flap: 0.75, open: 0.064 }); }
     function jumper(c, rib) { shirt(tone('#ffffff', 0.84), { grow: 0.013, low: 0.196, flap: 0.3 }); cloth.push(bit(loft([[0.19, P.hip[0] - 0.01, P.hip[1] - 0.01], [0.186, P.hip[0] + 0.01, P.hip[1] + 0.01], [0.2, P.hip[0] + 0.021, P.hip[1] + 0.021], [0.22, P.hip[0] + 0.02, P.hip[1] + 0.02], [0.226, P.hip[0] + 0.008, P.hip[1] + 0.008]], { n: 48, m: 1 }), (x, y, z) => [rib, 0.95 + 0.13 * sign(cos(atan2(x, z) * 24))], hem(0.2, 0.3, 0.3))); sleeves(tone('#ffffff', 0.97), 0.23, { grow: 0.017, puff: 0.006, map: onArm, cuff: rib }); hands(); collar(rib, 0.018); }
     function collar(c, r) { cloth.push(bit(kit.at(kit.ring(P.neck + 0.022, r, 22, 8), [0, 0.497, 0.004], [PI / 2 + 0.12, 0, 0], [1, 1, 1.15]), c, B.chest)); }
@@ -178,7 +155,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
     (W[who][look] || W[who].beach)(); return { skin, cloth, shine, shineLook, picture };
   }
 
-  // ------------------------------------------------------------------ a simple head for as long as the real one is missing
   function ballHead(who) {
     const T = { justin: ['#17120f', '#c98d63'], cece: ['#1b1216', '#c68a66'], svetlana: ['#efcf86', '#f0c3a2'], james: ['#f6f3ee', '#efb795'] }[who], root = new THREE.Group(), eyes = new THREE.Group();
     root.add(kit.solid([kit.piece(kit.ball(0.275), T[1], [0, 0.26, 0], [0, 0, 0], [1, 1.02, 0.96]), kit.piece(kit.ball(0.29), T[0], [0, 0.3, -0.03], [0, 0, 0], [1, 0.93, 0.93])], kit.person('toy')));
@@ -186,7 +162,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
     return { root, simple: true, wear() {}, update() {}, blink(k) { eyes.children.forEach((e) => (e.scale.y = max(0.1, 1 - k))); }, mouth(k) { mouth.scale.set(1, 0.2 + k * 0.7, 0.3); }, gaze(x, y) { eyes.position.set(x * 0.02, y * 0.02, 0); } };
   }
 
-  // ------------------------------------------------------------------ one friend
   function makeToy(who, index) {
     const P = BUILD[who], girl = who === 'cece' || who === 'svetlana', roll = kit.dice(101 + index * 17), seed = index * 1.7 + 0.4, root = new THREE.Group(), lean = new THREE.Group(), body = new THREE.Group(), flip = new THREE.Group(), squash = new THREE.Group(), skull = new THREE.Group();
     root.add(lean); lean.add(body); body.add(flip); flip.add(squash); flip.position.y = 0.5; squash.position.y = -0.5;
@@ -201,7 +176,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
     let head = null; if (makeHead) try { head = makeHead(stage, kit, who); if (!head?.root) head = null; } catch (e) { console.warn(`head of ${who}: ${e.message}`); head = null; } head ||= ballHead(who); skull.add(head.root);
     const safe = (f) => { try { f(); } catch (e) { if (!head.broken) { head.broken = true; console.warn(`head of ${who}: ${e.message}`); } } };
 
-    // ---- clothes
     let worn = null;
     function ready(look) {                                                     // makes a set of clothes without putting it on
       if (!looks[look]) {
@@ -214,7 +188,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
       ready(look); if (worn) root.remove(...worn); worn = looks[look]; root.add(...worn); safe(() => head.wear?.(look)); toy.look = look; stage.refresh?.();
     }
 
-    // ---- the numbers: T is where the body wants to be, X where it is, V how fast it moves
     const T = { ...REST }, X = { ...REST }, V = Object.fromEntries(KEYS.map((k) => [k, 0])), hem = { F: [0, 0], B: [0, 0], L: [0, 0], R: [0, 0] }, charm = { a: 0, va: 0, b: 0, vb: 0 };
     let loop = { name: 'idle', o: {}, u: 0 }, shot = null, wait = [], snap = 0, yaw = 0, yawV = 0, yawTo = 0, twirl = 0, tumble = 0, steps = 0, last = null, vx = 0, vy = 0, headSq = 0, headSqV = 0, jumps = index;
     const eyes = { next: 1 + index * 0.7, u: 9 }, look = { yaw: 0, pitch: 0, next: 0.8 + index * 0.6, hold: 0, x: 0, y: 0, now: [0, 0] };
@@ -222,7 +195,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
     const foot = (s, x, y, z, p = 0) => { T[s + 'x'] = x; T[s + 'y'] = y; T[s + 'z'] = z; T[s + 'p'] = p; }, reach = (s, from, x, y, z, w = 1, front = 0) => { T[s + 'i'] = w; side[s].from = from; side[s].front = front; side[s].goal.set(x, y, z); }, onHip = (s, w = 1) => reach(s, 'hips', side[s].d * (P.waist[0] + 0.03), 0.075, 0.03, w);
     const breathe = (t, k = 1) => { const b = sin(t * 1.9 + seed) * k; T.sq += 0.012 * b; T.crx -= 0.02 * b; T.La += 0.025 * b; T.Ra += 0.025 * b; };
 
-    // ---- how each of them stands around
     const TEMPER = {
       justin(t) { const b = sin(t * TAU * 1.55); T.hy = -0.014 + 0.013 * b; T.sq += 0.014 * b; T.hx = 0.014 * sin(t * 1.3); T.hrz = -0.03 * sin(t * 1.3); T.crz = 0.05 * sin(t * 1.3 - 0.5); T.nrx = -0.03 * sin(t * TAU * 1.55 - 1.1); set('L', 0.44, 0.12 + 0.1 * b, 0.85, 0, 0, 0.1 * b); set('R', 0.44, 0.12 - 0.05 * b, 0.85, 0, 0, 0.1 * b); foot('L', 0.012, 0, 0); foot('R', -0.012, 0, 0); T.mouth = 0.6; },
       cece(t) { const w = t * TAU * 0.36, b = sin(w); T.hx = 0.034 * b; T.hrz = -0.12 * b; T.hry = 0.12 * cos(w); T.crz = 0.17 * sin(w - 0.35); T.nrz = -0.13 * sin(w - 0.8); T.sq += 0.012 * cos(2 * w); set('L', 0.46 + 0.1 * b, 0.12 * cos(w), 0.35, 0, 0, 0.3 * sin(w - 1)); set('R', 0.46 - 0.1 * b, -0.12 * cos(w), 0.35, 0, 0, -0.3 * sin(w - 1)); foot('L', 0, 0.012 * soft(0.2, 1, -b), 0, 0.25 * soft(0.2, 1, -b)); foot('R', 0, 0.012 * soft(0.2, 1, b), 0, 0.25 * soft(0.2, 1, b)); T.mouth = 0.45; },
@@ -234,7 +206,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
         else if (kind === 3) { onHip('L', e); onHip('R', e); T.crx = -0.1 * e; T.nrx = 0.1 * sin(t * TAU * 1.6) * e; }
         else { T.crz = 0.12 * f * e; T.nrz = -0.1 * f * e; set('R', 0.7 * e + 0.36, 0.7 * e, 0.35 + 1.5 * e, 0, 0, 0.4 * f * e); } },
     };
-    // ---- how each of them jumps: a leap, a hop with the heels up, a ballet jump, a star
     const LEAP = {
       justin(k, f) { set('R', 0.5 + 2.05 * f, -0.2, 0.5 - 0.3 * f, 0, 0.5 * f); set('L', 0.75 + 0.35 * k, -0.75 * f, 0.7); foot('L', 0, 0.1 * k, 0.065 * k, -0.2 * k); foot('R', 0, 0.075 * k, -0.075 * k, 1 * k); T.crz = 0.1 * f; },
       cece(k, f) { both(0.5 + 1.75 * f, 0.05, 0.3, 0, 0.18 * f, 0.4 * sin(f * 9)); foot('L', 0, 0.095 * k, -0.07 * k, 1.2 * k); foot('R', 0, 0.08 * k, -0.05 * k, 1.1 * k); T.nrz = 0.12 * k; },
@@ -285,7 +256,6 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
     }
     const act = (name, o = {}) => { if (typeof o.at === 'number' && o.at > 0) wait.push([o.at, name, { ...o, at: 0 }]); else begin(name, o); };
 
-    // ---- the numbers become a body
     function bendArm(s) {
       const a = side[s], d = a.d, up = SHOULDER - WAIST + 0.034 * soft(1.3, 2.4, X[s + 'a']); let bend = X[s + 'b'], k = 1 + max(-0.2, X[s + 's']); a.arm.position.set(d * P.sh, up, 0);
       q.setFromAxisAngle(X1, -X[s + 'f']).multiply(q2.setFromAxisAngle(Z1, d * (X[s + 'a'] - PI / 2))).multiply(q2.setFromAxisAngle(X1, X[s + 't']));
@@ -308,40 +278,32 @@ const rows = from < 0 ? cap(P.arm) : [[from - 0.004, 0.012], [from - 0.002, thic
     let now = loop, gazeX = 0, gazeY = 0, held = false, stiff = false;
     function update(dt, t, beat) {
       dt = clamp(dt, 1e-4, 0.1); beat ||= { count: 0, phase: 0, level: 0 };
-      // how fast is it carried around? A big leap is a change of scene, then everybody is in place at once
       const p = root.position; let nx = 0, ny = 0; last ||= p.clone(); if (last.distanceToSquared(p) > 2) { vx = vy = 0; snap = 2; } else { const dx = p.x - last.x, dz = p.z - last.z; nx = (dx * cos(yaw) - dz * sin(yaw)) / dt; ny = (p.y - last.y) / dt; } last.copy(p);
       const n = Math.ceil(dt * 70 - 0.2), h = dt / n; for (let i = 1; i <= n; i++) think(h, t - dt + i * h, beat, nx, ny); if (snap) snap--; show(dt, t);
     }
     function think(dt, t, beat, nx, ny) {
       for (let i = wait.length - 1; i >= 0; i--) if ((wait[i][0] -= dt) <= 0) { const [, n, o] = wait.splice(i, 1)[0]; begin(n, o); }
       const p = root.position, f0 = 1 - exp(-dt * 30), ovx = vx, ovy = vy; vx += (nx - vx) * f0; vy += (ny - vy) * f0;
-      // what does it want to do?
       Object.assign(T, REST); twirl = 0; tumble = 0; loop.u += dt; if (shot && (shot.u += dt) >= shot.o.sec) shot = null; now = shot || loop; ACTS[now.name](now.u, t, now.o, beat);
-      // where does it look? At the viewer most of the time, then at a friend, then somewhere
       const free = now.name === 'idle' || now.name === 'stand' || now.name === 'sit' || now.name === 'float'; stiff = now.name === 'tpose';
       if (t > look.next) { const r = roll(); look.next = t + 1.3 + roll() * 2.8; look.pitch = 0; if (r < 0.5 || !free) look.yaw = 0; else if (r < 0.86) { const f = toys[WHO[(index + 1 + floor(roll() * 3)) % 4]]?.root.position; look.yaw = f ? clamp(atan2(f.x - p.x, f.z - p.z + 0.35), -1.35, 1.35) : 0; } else { look.yaw = (roll() - 0.5) * 1.6; look.pitch = 0.3 * roll(); } }
       if (look.hold > 0) look.hold -= dt; held = look.hold > 0; gazeX = held ? look.x * 0.75 + yaw : look.yaw; gazeY = held ? look.y * 0.45 : look.pitch;
       if (!stiff && now.name !== 'hang' && now.name !== 'flail') { T.nry += clamp(gazeX - yaw, -1, 1) * (free || held ? 0.62 : 0.3); T.nrx -= gazeY * 0.7; } if (abs(yawTo - yaw) > 0.05) T.nry += clamp((yawTo - yaw) * 0.35, -0.4, 0.4);          // the head turns first
-      // the springs
       const K = T.k; for (const [keys, f, z0] of SPRINGS) { const w = f * K, z = min(0.97, z0 * (K > 1 ? sqrt(K) : 1)), wd = w * sqrt(1 - z * z), e = exp(-z * w * dt), c = cos(wd * dt), s = sin(wd * dt) / wd, a = e * (c + z * w * s), b = e * s, g = e * (c - z * w * s), h = e * w * w * s; for (const n of keys) { const d = X[n] - T[n], u = V[n]; if (snap) { X[n] = T[n]; V[n] = 0; } else { X[n] = T[n] + a * d + b * u; V[n] = g * u - h * d; } } }
       [yaw, yawV] = snap ? [yawTo, 0] : spring(yaw, yawV, yawTo, 2.5 * TAU, 0.78, dt); [size.x, size.v] = spring(size.x, size.v, size.to, 3 * TAU, 0.34, dt); [headSq, headSqV] = spring(headSq, headSqV, X.sq * 0.62, 5.5 * TAU, 0.5, dt); steps += abs(yawV) * dt * 5;
-      // what hangs loose: the hem and the pendant
       const ax = (vx - ovx) / dt, ay = (vy - ovy) / dt, drop = clamp(-vy * 0.13, -0.12, 0.75) + T.flare, slide = clamp(vx * 0.09 + V.hx * 0.5 + yawV * 0.02, -0.45, 0.45), whirl = min(0.5, abs(yawV + (twirl ? 9 : 0)) * 0.05), gust = (n) => T.wind * (0.45 + 0.4 * sin(t * 17 + n) + 0.2 * sin(t * 29 + n * 2));
       for (const [k, n] of [['F', 0], ['B', 1.3], ['L', 2.1], ['R', 3.4]]) { const h = hem[k], to = clamp(drop + whirl + gust(n) + (k === 'L' ? -slide : k === 'R' ? slide : 0) + (k === 'F' ? max(X.Lz, X.Rz) * 2.2 - X.hrx * 0.6 : k === 'B' ? -min(X.Lz, X.Rz) * 2 : 0), -0.1, now.name === 'sit' ? 1.35 : 1.05); [h[0], h[1]] = snap ? [to, 0] : spring(h[0], h[1], to, 2.9 * TAU, 0.32, dt); }
       const pitch = max(0, X.hrx + X.crx + X.lx); charm.vb -= clamp(ax * 0.05 + (V.hx * 2 + V.crz) * 0.05, -8, 8) * dt * 10; charm.va += clamp(-ay * 0.02, -1, 1) * dt * 12; [charm.a, charm.va] = spring(charm.a, charm.va, pitch + clamp(-vy * 0.08, 0, 0.7), 1.9 * TAU, 0.13, dt); [charm.b, charm.vb] = spring(charm.b, charm.vb, -(X.hrz + X.crz + X.lz), 1.5 * TAU, 0.1, dt); if (charm.a < 0) { charm.a = 0; charm.va *= -0.35; }
     }
     function show(dt, t) {
-      // the body
       lean.rotation.set(X.lx, 0, X.lz); body.rotation.y = yaw + twirl; flip.position.set(X.ox, 0.5 + X.oy, X.oz); flip.rotation.set(X.orx + tumble, X.ory, X.orz); const sy = max(0.5, 1 + X.sq), sx = 1 / sqrt(sy); squash.scale.set(sx, sy, sx);
       hips.position.set(X.hx, HIP + X.hy, X.hz); hips.rotation.set(X.hrx, X.hry, X.hrz); chest.rotation.set(X.crx, X.cry, X.crz); neck.rotation.set(X.nrx, X.nry, X.nrz); const hy = max(0.6, 1 + headSq), hx = 1 / sqrt(hy); skull.scale.set((size.x * hx) / sx, (size.x * hy) / sy, (size.x * hx) / sx); skull.position.y = -0.14 * max(0, X.sq);
       const step = min(0.03, abs(yawV) * 0.008), ly0 = X.Ly, ry0 = X.Ry; X.Ly += step * max(0, sin(steps * PI)); X.Ry += step * max(0, -sin(steps * PI)); bendLeg('L'); bendLeg('R'); X.Ly = ly0; X.Ry = ry0; bendArm('L'); bendArm('R');      // small steps while it turns
       bones[B.hemF].rotation.x = -max(-0.05, hem.F[0]); bones[B.hemB].rotation.x = max(-0.05, hem.B[0]); bones[B.hemL].rotation.z = max(-0.05, hem.L[0]); bones[B.hemR].rotation.z = -max(-0.05, hem.R[0]); bones[B.charm].rotation.set(-min(1.3, charm.a), 0, clamp(charm.b, -0.8, 0.8));
-      // the face
       if (t > eyes.next) { eyes.next = t + (roll() < 0.18 ? 0.24 : 1.6 + roll() * 3.4); eyes.u = 0; } eyes.u += dt; const shut = T.wide > 0.3 ? 0 : T.wide < 0 ? -T.wide : sin(clamp(eyes.u / 0.15) * PI), gx = clamp((gazeX - yaw - X.nry) * 1.2, -1, 1), gy = clamp(gazeY * 1.6 + X.nrx * 0.5, -1, 1), g = look.now, f = 1 - exp(-dt * 22); g[0] += ((stiff ? 0 : gx) - g[0]) * f; g[1] += ((stiff ? 0 : gy) - g[1]) * f; mouthNow += (T.mouth - mouthNow) * (1 - exp(-dt * 16));
       motion.vx = vx + V.hx + V.crz * -0.2; motion.vy = vy + V.hy + V.sq * 0.5 + V.oy; motion.spin = yawV + V.nry + (twirl || tumble ? 8 : 0); safe(() => { head.blink?.(shut); head.mouth?.(mouthNow); head.gaze?.(g[0], g[1]); head.update?.(dt, t, motion); });
     }
     let mouthNow = 0.4; const motion = { vx: 0, vy: 0, spin: 0 };
-    // the same in two steps with a pause after each, so nothing stutters while they are already playing
     async function prepare(look, rest = () => {}) { ready(look); await rest(1); const was = toy.look; safe(() => head.wear?.(look)); safe(() => head.wear?.(was)); await rest(1); }
     const toy = { root, who, wear, ready, prepare, act, update, hands, head, look: '', turn(y = 0, now) { yawTo = y; if (now) { yaw = y; yawV = 0; } }, gaze(x, y) { if (x === undefined) look.hold = 0; else { look.x = clamp(x, -1, 1); look.y = clamp(y || 0, -1, 1); look.hold = 4; } }, big(k = 1) { size.to = k; }, get doing() { return (shot || loop).name; } };
     return toy;

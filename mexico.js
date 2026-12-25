@@ -1,11 +1,7 @@
-// World 3, Mexico: a street in strong colours, sweet bread to hop on, a star piñata, three dancing skeletons and a dome in violet light.
-//   play.pinata.hit(1), hit(2), hit(3), reset()    play.bones(0..1)    play.dusk(0..1)    around(true): ready for the last picture
 const TAU = Math.PI * 2, HALF = Math.PI / 2, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const C = { orange: '#f5733f', violet: '#4b3596', night: '#2c1d5c', teal: '#10b4ae', gold: '#ffb11f', pink: '#ee2f86', cream: '#fff0d6', leaf: '#43a24b', wood: '#a9582c', clay: '#d2643a', red: '#e4202c' };
 
-// ---- one sheet of painted pictures for everything (places in pixels: x, y, w, h). The white spot is for things that only have paint
 const N = 1024, A = { white: [8, 8, 48, 48], bulb: [72, 8, 48, 48], win: [128, 0, 128, 192], grille: [256, 0, 256, 256], shop: [512, 0, 384, 320], rug: [896, 0, 128, 320], tiles: [0, 320, 512, 128], zig: [0, 448, 512, 96], bloom: [0, 544, 512, 96], sun: [0, 640, 384, 384], word: [400, 640, 56, 384], banner: [512, 320, 160, 640] };
-// a second sheet with real holes: cut paper flags and the animal on the wall
 const PW = 1024, PH = 704, FLAG = 204.8, MURAL = [0, 256, 488, 432], SOLID = [24, 2, 40, 5];
 
 const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
@@ -46,7 +42,6 @@ async function pictures(kit, rest) {                                            
       sugar(g, 80, 132, 45, '#e4202c', ['#e4202c', '#ff8a2b']); sugar(g, 80, 278, 47, '#ee2f86', ['#ff8a2b', '#ee2f86', '#ffd23e'], 0.06); sugar(g, 80, 424, 44, '#10b4ae', ['#c81f5e', '#ee2f86'], -0.06); sugar(g, 80, 566, 46, '#7a4fd0', ['#7fb4ff', '#ee2f86']); for (const [x, y, c] of [[30, 200, '#ff5a7a'], [126, 204, '#8fd07a'], [32, 350, '#8fd07a'], [128, 346, '#ff8a2b'], [30, 494, '#ffd23e'], [130, 490, '#ff5a7a']]) daisy(g, x, y, 6, 15, c, '#fff0d6'); });
   }
   await rest();
-  // the same sheet at night: only what shines
   const shine = kit.canvas(256, 256, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.scale(0.25, 0.25); g.fillStyle = '#ffd894'; g.fillRect(64, 0, 64, 64); area(g, A.win, (w, h) => { const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#ffc25a'); s.addColorStop(1, '#ff8f35'); g.fillStyle = s; g.fillRect(12, 12, w - 24, h - 24); g.fillStyle = '#5a2c10'; g.fillRect(w / 2 - 6, 0, 12, h); g.fillRect(0, h * 0.36, w, 11); }); area(g, A.grille, (w, h) => { g.fillStyle = '#7a3c14'; g.fillRect(0, 60, w, h - 60); g.fillStyle = '#000'; for (let i = 0; i < 8; i++) g.fillRect(14 + i * 32, 0, 7, h); }); area(g, A.shop, (w, h) => { const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#d98a3a'); s.addColorStop(0.5, '#b8702e'); s.addColorStop(1, '#3a1c0c'); g.fillStyle = s; g.fillRect(0, 0, w, h); }); });
   await rest(); const paper = kit.canvas(PW, PH, () => {}); {
     const g = paper.getContext('2d');
@@ -83,14 +78,12 @@ export async function makeMexico(stage, planet, kit) {
   const col = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), clamp(k));      // a mix of two colours
   const rest = () => kit.rest?.(), pics = await pictures(kit, rest), tex = kit.texture(pics.atlas), night = kit.texture(pics.shine), sheet = kit.texture(pics.paper), bricks = kit.texture(pics.brick, { repeat: [1, 1] });
 
-  // ---- finishes of this world
   const skin = kit.edge(new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, emissive: '#ffffff', emissiveMap: night, emissiveIntensity: 0, roughness: 0.62 }));
   const wallMat = kit.edge(new THREE.MeshStandardMaterial({ vertexColors: true, map: bricks, bumpMap: bricks, bumpScale: 0.7, roughness: 0.85 }), 0.5);
   const flagMat = kit.edge(new THREE.MeshStandardMaterial({ vertexColors: true, map: sheet, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 }), 0.3, (s) => { s.uniforms.uWind = T; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aw; uniform float uWind;').replace('#include <begin_vertex>', 'vec3 transformed = position + objectNormal * aw.x * (sin(uWind * 2.1 + aw.y) + 0.45 * sin(uWind * 3.7 + aw.y * 2.3) + 0.35) + vec3(0.0, abs(aw.x) * 0.25 * sin(uWind * 1.6 + aw.y), 0.0);'); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.22;'); });
   const uShine = { value: 1 }, lateMat = kit.edge(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), 0.8, (s) => { s.uniforms.uShine = uShine; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uShine;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uShine;'); });
   const farMat = new THREE.MeshBasicMaterial({ vertexColors: true }), bulbMat = kit.lit('#ffe9b0');
 
-  // ---- helpers: paint only (P), a picture from the sheet (pic), standing on the round ground beside an anchor (onto)
   const uvAll = (g, u, v) => { const n = g.attributes.position.count, a = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a[i * 2] = u; a[i * 2 + 1] = v; } g.setAttribute('uv', new THREE.BufferAttribute(a, 2)); return g; };
   const P = (g, c, p = [0, 0, 0], r = [0, 0, 0], s = 1) => uvAll(piece(g, c, p, r, s), 32 / N, 1 - 32 / N), bulbAt = (r, p) => uvAll(piece(ball(r, 8, 6), '#ffe9bf', p), 96 / N, 1 - 32 / N);
   const lay = (g, a, W, H, m = 1.5) => { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, (a[0] + m + u.getX(i) * (a[2] - 2 * m)) / W, 1 - (a[1] + m + (1 - u.getY(i)) * (a[3] - 2 * m)) / H); return g; };
@@ -103,7 +96,6 @@ export async function makeMexico(stage, planet, kit) {
   const move = (list, p, ry = 0, k = 1) => [list].flat(9).filter(Boolean).map((g) => at(g, p, [0, ry, 0], k));
   const mesh = (list, mat = skin, o = {}) => kit.solid(join([list]), mat, o), arcs = (r0, r1, h, a, y, seg = 9) => [0, 1, 2, 3].map((i) => pic(new THREE.CylinderGeometry(r1, r0, h, seg, 1, true, i * HALF, HALF), a, [0, y, 0]));
 
-  // ---- plants
   const leaf = (w, l, c, p, r) => P(lathe([[0.02, 0], [0.5, 0.32], [0.4, 0.64], [0, 1]], 4), c, p, r, [w, l, w * 0.34]);
   const frill = (pts, seg, out, tint, jag = 0.1) => {                          // rings that start wide with a jagged edge and lie over the next one, like cut paper or petals
     const rows = []; pts.slice(0, -1).forEach((p, i) => rows.push([p[0] + out, p[1] - out * 0.35], [pts[i + 1][0] + out * 0.12, pts[i + 1][1]])); rows.push([0, pts[pts.length - 1][1]]);
@@ -127,7 +119,6 @@ export async function makeMexico(stage, planet, kit) {
   const goldPot = (seed = 1, k = 1) => [pot(0.95 * k, C.pink), bush([0, 0.32 * k, 0], 0.3 * k, 5, seed), [[0, 0.5, 0.05], [-0.13, 0.42, 0.1], [0.14, 0.43, 0.09], [-0.05, 0.4, 0.17], [0.09, 0.53, -0.05], [-0.12, 0.52, -0.04]].map((p, i) => marigold(0.095 * k, p.map((q) => q * k), i))];
   const lamp = () => [P(drum(0.1, 0.12, 0.03, 12), C.night, [0, 0.06, 0]), P(pill(0.032, 1.5, 8, 2), C.night, [0, 0.85, 0]), P(ring(0.1, 0.018, 12, 5), C.night, [0, 1.5, 0]), pic(rbox(0.2, 0.24, 0.2, 0.03, 1), A.bulb, [0, 1.76, 0], undefined, 1, '#ffe2a0'), [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => stick(0.028, 0.27, 0.028, C.night, [a * 0.1, 1.76, b * 0.1])), P(cone(0.19, 0.14, 4), C.night, [0, 1.95, 0], [0, Math.PI / 4, 0]), P(ball(0.035, 8, 6), C.gold, [0, 2.05, 0])];
 
-  // ---- houses. y 0 is the ground in front of the door, z 0 the middle, the front looks at you
   const windowAt = (x, y, z, { w = 0.46, h = 0.6, frame, shut, seed = 1, K = [C.red, C.gold, C.cream] }) => [box(w + 0.15, h + 0.15, 0.1, 0.04, frame, [x, y, z]), pic(sheetOf(w, h), A.win, [x, y, z + 0.056]), shut && [-1, 1].map((s) => [box(0.19, h + 0.05, 0.05, 0.02, shut, [x + s * (w / 2 + 0.17), y, z + 0.05], [0, -s * 0.28, 0]), [-1, 1].map((q) => flat(0.12, h * 0.36, col(shut, '#ffffff', 0.22), [x + s * (w / 2 + 0.17), y + q * h * 0.23, z + 0.079], [0, -s * 0.28, 0]))]), seed && [box(w + 0.2, 0.13, 0.19, 0.04, C.wood, [x, y - h / 2 - 0.1, z + 0.12]), posy([x, y - h / 2 + 0.0, z + 0.14], w + 0.06, 5, seed, K)]];
   const wreath = (x, y, z) => [P(ring(0.12, 0.042, 14, 6), (a, b) => col('#1f6f35', '#4fb04e', b * 4 + 0.5), [x, y, z]), [0.3, 1.5, 2.8, 4.0, 5.2].map((a) => P(ball(0.022, 5, 4), C.red, [x + Math.cos(a) * 0.12, y + Math.sin(a) * 0.12, z + 0.038])), [-1, 1].map((s) => P(ball(0.05, 8, 6), C.red, [x + s * 0.045, y - 0.12, z + 0.04], [0, 0, s * 0.4], [1, 0.62, 0.5]))];
   const doorAt = (x, z, { frame, leaf: c, arch = true }) => { const q = 0.62, h = 1.2, s = (w, H) => (S) => { S.moveTo(-w / 2, 0); S.lineTo(w / 2, 0); S.lineTo(w / 2, H - w / 2); S.absarc(0, H - w / 2, w / 2, 0, Math.PI); S.lineTo(-w / 2, 0); }; return [P(cut(s(q + 0.17, h + 0.1), 0.1, 0.02, 9), frame, [x, 0, z]), P(cut(s(q, h), 0.1, 0.015, 9), plaster(c, 2.2, 0.7), [x, 0, z + 0.03]), [-1, 1].map((k) => box(0.2, 0.42, 0.03, 0.014, col(c, '#ffffff', 0.18), [x + k * 0.14, 0.3, z + 0.1])), P(ball(0.032, 8, 6), C.gold, [x + 0.22, 0.6, z + 0.12]), wreath(x, 0.84, z + 0.11), box(q + 0.3, 0.12, 0.3, 0.04, '#d9a67c', [x, -0.02, z + 0.12])]; };
@@ -143,7 +134,6 @@ export async function makeMexico(stage, planet, kit) {
   };
   const HZ = -2.52, HH = 0.165;                                                  // houses: how far back, and how high, so that y 0 is the ground at their door
 
-  // ---- the house with the skeletons, measured on the photo. M(u, v, z) turns a place in the photo into a place here
   const facade = async (M, { zoom = 1, low }) => {
     const L = [], mid = (a, b, z) => { const p = M(...a, z), q = M(...b, z); return { p: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, z], w: Math.abs(q[0] - p[0]), h: Math.abs(q[1] - p[1]) }; };
     const slab = (u0, v0, u1, v1, z0, z1, c, r = 0.035, k = 1) => { const m = mid([u0, v0], [u1, v1], z1); L.push(box(m.w, m.h, z1 - z0, r, c, [m.p[0], m.p[1], (z0 + z1) / 2], undefined, k)); }, show = (a, u0, v0, u1, v1, z) => { const m = mid([u0, v0], [u1, v1], z); L.push(pic(sheetOf(m.w, m.h), a, m.p)); return m; };
@@ -161,7 +151,6 @@ export async function makeMexico(stage, planet, kit) {
   const still = (g) => { const n = g.attributes.position.count; g.setAttribute('aw', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); return g; };          // paper that does not move
   const brickWall = (g, c, p = [0, 0, 0]) => { const a = piece(g, c, p), q = a.attributes.position, n = a.attributes.normal, u = a.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, (Math.abs(n.getX(i)) > 0.7 ? q.getZ(i) : q.getX(i)) / 0.46, q.getY(i) / 0.39); return a; };
 
-  // ---- three skeletons of paper and glue: one skull, one chest and one bone, used again and again
   const ink = '#2a1b36', skullGeo = join([piece(ball(0.125, 16, 11), '#fff', [0, 0.01, 0], [0, 0, 0], [0.98, 1, 0.92]), piece(rbox(0.13, 0.1, 0.12, 0.04, 1), '#fff', [0, -0.092, 0.024]), [-1, 1].map((s) => [piece(ball(0.041, 10, 7), ink, [s * 0.05, 0.008, 0.092], [0, s * 0.3, 0], [1, 1.02, 0.5]), piece(ball(0.02, 6, 5), '#ff8fb0', [s * 0.086, -0.05, 0.08], [0, s * 0.6, 0], [1, 0.8, 0.4])]), piece(kit.heart(0.015, 0.012, 0), ink, [0, -0.043, 0.116], [0, 0, Math.PI]), piece(tube([[-0.066, -0.058, 0.082], [-0.04, -0.086, 0.09], [0, -0.1, 0.094], [0.04, -0.086, 0.09], [0.066, -0.058, 0.082]], 0.0075, 8, 4), ink), [-0.026, 0, 0.026].map((x) => piece(new THREE.BoxGeometry(0.007, 0.032, 0.01), ink, [x, -0.097 + Math.abs(x) * 0.25, 0.09]))]);
   const chestGeo = join([piece(ball(0.105, 12, 18), (x, y, z) => (Math.abs(x) < 0.017 || y < -0.07 || y > 0.085 || Math.sin(y * 118 + 0.6) > -0.25 ? '#fff' : ink), [0, 0.185, 0], [0, 0, 0], [1, 1.12, 0.74]), piece(ball(0.09, 12, 8), (x, y) => ['#fff', 0.9 + y * 2], [0, 0.005, 0], [0, 0, 0], [1, 0.6, 0.66]), piece(pill(0.026, 0.1, 8, 2), '#fff', [0, 0.07, 0]), piece(pill(0.024, 0.06, 8, 2), '#eee', [0, 0.32, 0]), [-1, 1].map((s) => piece(ball(0.018, 7, 5), ink, [s * 0.034, 0.008, 0.052], [0, 0, 0], [1, 1, 0.4]))]);
   const boneGeo = join([piece(pill(0.021, 0.15, 6, 1), '#fff', [0, -0.105, 0]), piece(ball(0.032, 7, 5), '#fff', [0, 0, 0], [0, 0, 0], [1.1, 0.9, 0.95]), piece(ball(0.033, 7, 5), '#f4f0ea', [0, -0.21, 0], [0, 0, 0], [1.25, 0.9, 0.95])]);
@@ -170,7 +159,6 @@ export async function makeMexico(stage, planet, kit) {
     const root = new THREE.Group(), n = list.length, mk = (g, m, k) => { const o = new THREE.InstancedMesh(g, m, k); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; root.add(o); return o; }, paper = kit.finish('matte'), skull = mk(skullGeo, paper, n), chest = mk(chestGeo, paper, n), bone = mk(boneGeo, paper, n * 8), eyes = mk(kit.heart(0.025, 0.012, 0.004), kit.lit('#ffe3ee'), n * 2); eyes.castShadow = false;
     const rigs = list.map((d, i) => { const o = (p, x, y, z = 0) => { const q = new THREE.Object3D(); q.position.set(x, y, z); p?.add(q); return q; }, r = { d, hip: o(null, ...d.at) }; r.hip.scale.setScalar(d.size); r.chest = o(r.hip, 0, 0); r.head = o(r.chest, 0, 0.325); r.head.scale.setScalar(skullSize); r.top = o(r.head, 0, 0.11); r.armL = o(r.chest, -0.115, 0.245, 0.01); r.foreL = o(r.armL, 0, -0.215); r.armR = o(r.chest, 0.115, 0.245, 0.01); r.foreR = o(r.armR, 0, -0.215); r.legL = o(r.hip, -0.05, -0.05); r.shinL = o(r.legL, 0, -0.225); r.legR = o(r.hip, 0.05, -0.05); r.shinR = o(r.legR, 0, -0.225); r.eye = [o(r.top, -0.051, 0.008, 0.114), o(r.top, 0.051, 0.008, 0.114)];
       const c = new THREE.Color(d.color); skull.setColorAt(i, c); chest.setColorAt(i, c); for (let k = 0; k < 8; k++) bone.setColorAt(i * 8 + k, c); return r; });
-    // k: how much they dance, b: the beat, t: time for a breath of wind
     const pose = (k, b, t) => { rigs.forEach((r, i) => { const { d } = r, q = b * Math.PI + i * 2.1, s = Math.sin(q), c = Math.cos(q), w = Math.sin(t * 1.3 + i * 2) * 0.03 * (1 - k), up = Math.abs(s), D = d.dance === 0 ? { armL: -2.35 + 0.5 * s, foreL: -0.35 + 0.5 * c, armR: 2.35 + 0.5 * s, foreR: 0.35 + 0.5 * c, legL: -0.2 - 0.3 * Math.max(0, s), shinL: 0.35 * up, legR: 0.2 + 0.3 * Math.max(0, -s), shinR: -0.35 * up } : d.dance === 1 ? { armL: -1.5, foreL: s > 0 ? mix(1.4, -1.5, smooth(0, 0.6, s)) : mix(1.4, 1.5, 0), armR: 1.5, foreR: s < 0 ? mix(-1.4, 1.5, smooth(0, 0.6, -s)) : -1.4, legL: -0.3 * up, shinL: 0.4 * up, legR: 0.3 * up, shinR: -0.4 * up } : { armL: -0.95, foreL: 1.75, armR: 2.5 + 0.4 * s, foreR: 0.3 - 0.4 * c, legL: -0.55 * Math.max(0, s), shinL: 0.5 * Math.max(0, s), legR: 0.55 * Math.max(0, -s), shinR: -0.5 * Math.max(0, -s) };
         for (const j of BONES) r[j].rotation.z = mix((d.rest[j] || 0) + w * (j.startsWith('arm') ? 1 : 0.5), D[j], k); r.hip.position.set(d.at[0] + 0.05 * s * k * d.size, d.at[1] + 0.075 * up * k * d.size, d.at[2] + 0.1 * k); r.hip.rotation.z = (d.rest.lean || 0) * (1 - k) + 0.11 * c * k; r.chest.rotation.z = -0.17 * c * k; r.head.rotation.z = (d.rest.head || 0) * (1 - k) + 0.2 * s * k; r.head.rotation.x = 0.12 * up * k; r.hip.updateMatrixWorld(true);
         skull.setMatrixAt(i, r.top.matrixWorld); chest.setMatrixAt(i, r.chest.matrixWorld); BONES.forEach((j, m) => bone.setMatrixAt(i * 8 + m, r[j].matrixWorld)); r.eye.forEach((e, m) => { e.scale.setScalar(Math.max(0.001, k)); e.updateMatrixWorld(true); eyes.setMatrixAt(i * 2 + m, e.matrixWorld); }); }); eyes.visible = k > 0.02; for (const m of [skull, chest, bone, eyes]) m.instanceMatrix.needsUpdate = true; };
@@ -178,7 +166,6 @@ export async function makeMexico(stage, planet, kit) {
   }
   const three = (pl, u) => { const size = 206 * u; return [{ at: pl(318, 122, 0.2), size, color: '#ffeec2', dance: 0, rest: { armL: -0.06, foreL: 0.02, armR: 2.32, foreR: -0.1, legL: 0.0, shinL: 0.03, legR: 0.03, shinR: -0.03, head: 0.06 } }, { at: pl(381, 191, 0.24), size, color: '#ff3f78', dance: 1, rest: { armL: -0.1, foreL: 0.05, armR: 1.52, foreR: -1.5, legL: -0.03, legR: 0.03, head: 0.05 } }, { at: pl(576, 196, 0.24), size, color: '#8a63e0', dance: 2, rest: { armL: -0.12, foreL: 0.08, armR: 0.12, foreR: -0.08, legL: -0.03, legR: 0.03, head: -0.05 } }]; };
 
-  // ---- cut paper on strings, moving in the wind. ends: [along, toward you, height], beside the anchor
   const FK = [C.pink, C.gold, C.teal, '#7a4fd0', C.orange, '#ffffff', '#2f9be0', C.red];
   function garland(rows) {
     const L = [], aw = [];
@@ -190,7 +177,6 @@ export async function makeMexico(stage, planet, kit) {
   }
   const lightString = (a, b, sag, n) => { const on = (t) => spot(mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t) - sag * 4 * t * (1 - t)); return { geo: [P(tube(Array.from({ length: 9 }, (_, i) => on(i / 8)), 0.011, 24, 4), C.night), Array.from({ length: n }, (_, i) => { const p = on((i + 0.5) / n); return bulbAt(0.047, [p[0], p[1] - 0.055, p[2]]); })], at: Array.from({ length: n }, (_, i) => { const p = on((i + 0.5) / n); return [p[0], p[1] - 0.055, p[2] + 0.03]; }) }; };
 
-  // ---- the big things of the street
   const car = () => { const body = '#13b0b4', L = [P(rbox(1.72, 0.34, 0.8, 0.16, 3), (x, y) => [body, 0.8 + y * 0.9], [0, 0.4, 0]), P(ball(0.5, 20, 12), body, [-0.05, 0.56, 0], undefined, [1.12, 0.92, 0.72]), P(ball(0.3, 14, 9), body, [0.62, 0.45, 0], undefined, [1.05, 0.8, 1.2]), P(ball(0.3, 14, 9), body, [-0.66, 0.46, 0], undefined, [0.95, 0.85, 1.2])];
     for (const s of [-1, 1]) L.push(P(ball(0.27, 14, 9), '#0f9aa0', [s * 0.56, 0.33, 0.26], undefined, [1.1, 1, 0.72]), P(drum(0.2, 0.14, 0.04, 20), '#1d1a22', [s * 0.56, 0.2, 0.42], [HALF, 0, 0]), P(drum(0.135, 0.03, 0.01, 18), C.cream, [s * 0.56, 0.2, 0.495], [HALF, 0, 0]), P(ball(0.075, 12, 8), C.gold, [s * 0.56, 0.2, 0.5], undefined, [1, 1, 0.45]));
     L.push([[-0.3, 0.44], [0.19, 0.42]].map(([x, w]) => P(rbox(w, 0.24, 0.05, 0.09, 2), (a, b) => col('#17405e', '#7cc9de', b * 3.4 + 0.4), [x, 0.75, 0.315], [-0.3, 0, 0])), box(1.5, 0.05, 0.03, 0.012, C.cream, [0, 0.42, 0.405]), P(ball(0.075, 12, 9), '#fff3c4', [0.9, 0.47, 0.2]), P(pill(0.035, 0.7, 8, 3), '#f3ead8', [0.93, 0.27, 0], [HALF, 0, 0]), P(pill(0.035, 0.7, 8, 3), '#f3ead8', [-0.93, 0.27, 0], [HALF, 0, 0]));
@@ -210,7 +196,6 @@ export async function makeMexico(stage, planet, kit) {
     L.push(box(2.95, 0.22, 2.95, 0.06, '#7a4fd8', [0, -0.1, 0]), box(3.4, 2.4, 3.4, 0.1, (x, y) => ['#4a2fa0', 0.9 + y * 0.3], [0, -1.35, 0])); return L;
   };
 
-  // ---- the nine stops. root: the middle of the top. Everything hangs in body, which can be squashed against the ground
   const stops = [], petals = [C.gold, '#ff8a14', '#ffd23e', C.orange];
   const stop = (s, h, w, list, o = {}) => {
     const root = new THREE.Group(), body = new THREE.Group(); if (list) body.add(mesh(list, o.mat || skin)); root.add(body); const st = { s, h, w, root, body, x: 0, v: 0, a: 0, av: 0, hot: 0, soft: 0, stiff: 260, slow: 9, dust: petals, ...o, land(power = 1) { st.v -= power * (o.push ?? 0.6); st.av += power * (o.rock ?? 0); st.hot = 1; root.getWorldPosition(V); o.answer?.([V.x, V.y, V.z], power, st); } };
@@ -255,12 +240,10 @@ export async function makeMexico(stage, planet, kit) {
     stop(22.6, 0.3, 3.8, L, { push: 0.35, answer: (p) => kit.burst('flat', [p[0], p[1] + 0.1, p[2] + 0.2], { n: 60, colors: petals, speed: 2.4, up: 2.6, size: 0.12, life: 1.5, fall: 2.8, wide: 3 }) });
   } await rest();
 
-  // ---- everything else along the street
   const pieces = [], put = (root, s, z, h = 0, orbit) => { const p = { root, s, z, h }; if (orbit != null) p.orbit = orbit; pieces.push(p); return p; };
   put(mesh(house({ wall: '#f0438f', foot: C.violet, trim: C.cream, door: C.teal, shut: C.teal, h: 2.45, top: 'tiles', side: -1, seed: 11, K: [C.gold, C.cream, C.orange] })), 0.35, HZ, HH, 0.1); await rest();
   put(mesh(cactus()), 1.98, -1.42, 0, 0.27); await rest();
   put(mesh(house({ wall: '#25c3cf', foot: '#127f96', trim: C.cream, door: C.orange, shut: C.gold, h: 2.6, top: 'wave', side: 1, bal: 1, seed: 21, w: 2.0, K: [C.pink, C.red, C.gold] })), 17.0, HZ, HH, 0.92); await rest();
-  // a strip is cut into sections about two units long, so the camera only draws the part of the street that it sees
   const strip = async (s, parts) => { const cut = new Map(); for (const f of parts) { const L = [typeof f === 'function' ? f() : f].flat(9).filter(Boolean), box = new THREE.Box3(); for (const g of L) { g.computeBoundingBox(); box.union(g.boundingBox); } const k = box.max.x - box.min.x > 3 ? 'long' : Math.round((box.min.x + box.max.x) / 4.2); cut.set(k, [...(cut.get(k) || []), ...L]); await rest(); }
     for (const L of cut.values()) { put(mesh(L), s, 0, 0); await rest(); } };
   await strip(-2.6, [() => onto(house({ wall: C.gold, foot: C.orange, trim: C.cream, door: C.violet, shut: C.pink, h: 2.3, top: 'step', side: 1, seed: 5, w: 1.9 }), 0, HZ, HH), () => onto(agave(), -1.6, -1.5), () => onto(nopal(), -2.7, -1.9)]);
@@ -275,7 +258,6 @@ export async function makeMexico(stage, planet, kit) {
   put(garland([{ a: [-3.0, -1.3, 3.3], b: [1.6, -1.6, 3.1], sag: 0.42, n: 10, first: 1 }, { a: [1.2, -0.7, 3.65], b: [4.6, -1.7, 3.0], sag: 0.3, n: 7, first: 4 }]), 7.4, 0); await rest();
   put(garland([{ a: [-1.6, -1.7, 3.0], b: [2.1, -1.2, 3.5], sag: 0.42, n: 8, first: 2 }]), 17.6, 0); await rest();
 
-  // the house with the skeletons
   const Q = 0.0041, HB = 1.02, world = (u, v) => [(u - 490) * Q, HB + (441 - v) * Q], front = await facade(world, { low: 441 + HB / Q }), hx = -0.14, hw = 3.74, hh = 2.79, houseRoot = new THREE.Group(), at0 = 0.62;
   const wallPaint = (h, c = '#fb8a62') => (x, y) => [c, mix(0.66, 1.07, smooth(-h * 0.5, h * 0.4, y))];
   await rest(); houseRoot.add(mesh([brickWall(rbox(hw, hh + 0.6, 1.2, 0.1, 2), wallPaint(hh + 0.6), [hx, (hh - 0.6) / 2, at0 - 0.6])], wallMat), mesh([move(front.L, [0, 0, at0]), box(hw + 0.14, 0.15, 1.32, 0.06, C.violet, [hx, hh + 0.01, at0 - 0.58], undefined, 2), [-1, -0.5, 0, 0.5, 1].map((s) => P(ball(0.085, 12, 9), C.gold, [hx + s * hw * 0.46, hh + 0.14, at0 - 0.06])), [-1, 1].map((s) => box(s < 0 ? 0.93 : 0.66, 0.16, 0.06, 0.025, C.violet, [s < 0 ? hx - hw / 2 + 0.46 : hx + hw / 2 - 0.33, 0.34, at0 + 0.02])), move(goldPot(21), [-1.42, 0, at0 + 0.3], 0, 1.05), move(goldPot(22), [1.42, 0, at0 + 0.3], 0, 1.05)]));
@@ -283,7 +265,6 @@ export async function makeMexico(stage, planet, kit) {
   const look = new THREE.Vector3(); await rest(); const crew = skeletons(three((u, v, z) => [...world(u, v), z + at0], Q * 1.08)); houseRoot.add(crew.root); put(houseRoot, 22.6, HZ, HH, 0.5);
   let awake = 0;
 
-  // the dome in violet light. dusk lifts it over the edge of the world
   await rest(); const domeRoot = new THREE.Group(), dome = new THREE.Group(); dome.add(mesh(monument(), lateMat, { cast: false, take: false })); const halo = kit.glow('#a24dff', 7.5, 0.55), topLight = kit.glow('#ffc8ff', 1.1, 0.8), gate = kit.glow('#ff8df6', 2.3, 0.9); halo.position.set(0, 2.5, -1.6); topLight.position.set(0, 4.04, 0.2); gate.position.set(0, 1.1, 0.2); dome.add(halo, topLight, gate); domeRoot.add(dome); const domeItem = put(domeRoot, 22.7, -5.4, 0, 0.74); domeRoot.children[0].visible = false;
   const glows = (list, size) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flat(), 3)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: kit.dot, size, color: '#ffb45a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); m.visible = false; return m; };
   const shines = [put(glows([...strings.flatMap((q) => q.at), ...[-1.05, 4.35].map((x) => { const p = spot(x, x < 0 ? -1.95 : -1.75, 1.76); return [p[0], p[1], p[2] + 0.12]; })], 1.7), 20.4, 0).root]; { const m = glows([[...world(490, 600), at0 + 0.1], [...world(420, 640), at0 + 0.1], [...world(560, 640), at0 + 0.1], [...world(513, 362), at0 + 0.4], [...world(482, 180), at0 + 0.12]], 3); houseRoot.add(m); shines.push(m); }
@@ -294,20 +275,16 @@ export async function makeMexico(stage, planet, kit) {
     if (domeItem.item) { domeItem.item.turn = wide ? -0.3 : 0; if (!orbit) domeItem.item.s = (w.s0 || 0) + (wide ? 18.7 : 22.7); }
   }
 
-  // ---- the piñata
   await rest(); const pin = await (async () => {
     const root = new THREE.Group(), TOP = 5.3, LEN = TOP - 2.65, swing = new THREE.Group(), body = new THREE.Group(); swing.position.y = TOP; body.position.y = -LEN; swing.add(body); root.add(swing);
     const K = [C.pink, C.gold, C.teal, '#7a4fd0', C.orange, '#ffffff'], fringe = (pts, seg, order) => frill(pts, seg, 0.034, (i, edge) => col('#000000', order[i], edge ? 1.05 : 0.8));
     const core = kit.solid(fringe(bulge(0.27, 6), 30, ['#7a4fd0', C.pink, C.gold, C.teal, C.pink, '#7a4fd0']), 'cloth'), horn = fringe(Array.from({ length: 5 }, (_, i) => [0.158 * (1 - i / 4) + 0.012, (i / 4) * 0.4]), 18, [C.gold, C.teal, C.pink, '#ffe9c4']), horns = new THREE.InstancedMesh(horn, kit.finish('cloth'), 7); horns.castShadow = true; horns.frustumCulled = false; body.add(core, horns);
     await rest(); const homes = Array.from({ length: 7 }, (_, i) => { const a = -HALF + (i / 7) * TAU; O.position.set(Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0); O.rotation.set(0, 0, a - HALF); O.scale.setScalar(1); O.updateMatrix(); return O.matrix.clone(); });
-    // ribbons at the tips, moving in the same wind as the flags
     const L = [], aw = []; for (let i = 0; i < 7; i++) { const a = -HALF + (i / 7) * TAU; for (let j = 0; j < 4; j++) { const l = 0.24 + 0.07 * ((i * 3 + j * 5) % 4) - (i ? 0 : 0.09), g = at(sheetOf(0.034, l, 1, 6), [0, -l / 2, 0]), y = g.attributes.position; uvAll(paint(g, K[(i + j) % 5]), 40 / PW, 1 - 5 / PH); for (let q = 0; q < y.count; q++) aw.push(0.06 * clamp(-y.getY(q) / l), i * 1.7 + j * 1.3 + y.getY(q) * 9); L.push(at(g, [Math.cos(a) * 0.59 + (j - 1.5) * 0.024, Math.sin(a) * 0.59, 0.01 * j], [0, (j - 1.5) * 0.7, (j - 1.5) * 0.16])); } }
     const rg = join(L); rg.setAttribute('aw', new THREE.BufferAttribute(new Float32Array(aw), 2)); const ribbons = new THREE.Mesh(rg, flagMat); body.add(ribbons);
     await rest(); const rope = kit.solid([piece(tube([[0, 0, 0], [0.004, -LEN * 0.5, 0], [0, -LEN + 0.25, 0]], 0.018, 8, 6), '#e9c58d'), piece(ring(0.04, 0.012, 12, 5), '#e9c58d', [0, -LEN + 0.28, 0])], 'matte'), line = kit.solid([piece(tube([spot(-5, -0.5, 5.6), spot(-2.4, -0.1, 5.3), spot(0, 0, 5.28), spot(2.4, -0.1, 5.3), spot(5, -0.5, 5.6)], 0.016, 24, 5), '#e9c58d')], 'matte'); swing.add(rope); root.add(line);
-    // cracks on the front, sweets shine through
     const crack = (pts, k) => cut((s) => { pts.forEach(([x, y], i) => (i ? s.lineTo(x * k, y * k) : s.moveTo(x * k, y * k))); }, 0.012, 0), ZIG = [[-0.2, 0.05], [-0.1, 0.1], [-0.04, 0.03], [0.05, 0.12], [0.1, 0.02], [0.2, 0.06], [0.11, -0.05], [0.04, 0.0], [-0.03, -0.08], [-0.1, -0.01]], on = (g) => bend(g, (x, y, z) => [x, y, Math.sqrt(Math.max(0.0004, 0.305 * 0.305 - x * x - y * y)) + z]);
     const c1 = kit.solid([piece(on(crack(ZIG, 0.95)), '#2a1230')], 'matte', { cast: false }), c2 = kit.solid([piece(on(crack(ZIG.map(([x, y]) => [y * 1.5 + 0.02, x * 1.15]), 1)), '#2a1230'), piece(on(crack(ZIG, 1.2)), '#2a1230'), [[0, 0, C.gold], [0.07, 0.05, C.teal], [-0.08, 0.03, '#ff7ab0'], [0.01, 0.1, '#fff'], [0.02, -0.08, C.red]].map(([x, y, c]) => piece(ball(0.03, 8, 6), c, [x, y, 0.3]))], 'matte', { cast: false }); core.add(c1, c2);
-    // what is inside: sweets, stars, paper
     await rest(); const inst = (g, m, n) => { const q = new THREE.InstancedMesh(g, m, n); q.count = 0; q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; root.add(q); return q; }, white = (g) => paint(g, '#ffffff');
     const candy = join([white(ball(0.05, 8, 6)), piece(cone(0.045, 0.06, 6), '#ffffff', [-0.07, 0, 0], [0, 0, -HALF]), piece(cone(0.045, 0.06, 6), '#ffffff', [0.07, 0, 0], [0, 0, HALF])]), KIND = [{ m: inst(candy, kit.finish('gloss'), 130), n: 130, r: 0.05 }, { m: inst(white(star(5, 0.075, 0.036, 0.03, 0)), kit.finish('toy', { roughness: 0.35 }), 60), n: 60, r: 0.03 }, { m: inst(white(sheetOf(0.075, 0.05)), kit.finish('cloth', { side: THREE.DoubleSide }), 170), n: 170, r: 0.008 }], MANY = [C.pink, C.gold, C.teal, '#7a4fd0', C.red, '#ffffff', '#7be04a', C.orange];
     KIND.forEach((k) => { const c = new THREE.Color(); for (let i = 0; i < k.n; i++) k.m.setColorAt(i, c.set(MANY[(i * 5 + (i >> 3)) % 8])); });
@@ -334,10 +311,8 @@ export async function makeMexico(stage, planet, kit) {
       } }; me.reset(); return me;
   })(); put(pin.root, 13.5, 0, 0);
 
-  // ---- steam over the food cart
   const steam = (() => { const n = 7, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), c = new Float32Array(n * 4).fill(1); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 4)); const m = new THREE.Points(g, new THREE.PointsMaterial({ map: kit.dot, size: 1.5, vertexColors: true, transparent: true, depthWrite: false, opacity: 0.8 })); m.frustumCulled = false; const o = spot(-0.26, 0, 1.02); return { m, update(t) { for (let i = 0; i < n; i++) { const u = (t * 0.32 + i / n) % 1; p[i * 3] = o[0] + Math.sin(u * 5 + i * 2) * 0.09 * u + u * 0.22; p[i * 3 + 1] = o[1] + u * 1.15; p[i * 3 + 2] = o[2] + 0.06; c[i * 4 + 3] = Math.sin(Math.PI * Math.min(1, u * 1.05)) * 0.55; } g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; } }; })(); put(steam.m, 12.1, -1.6);
 
-  // ---- the photo set. The wall is measured with the camera's own eyes, so everything sits where it sits in the photo
   await rest(); const set = await (async () => {
     const root = new THREE.Group(), fov = 50, F = 540 / Math.tan((fov * Math.PI) / 360), tilt = (11 * Math.PI) / 180, eye = [0, 0.42, 3], wz = -2.6, cs = Math.cos(tilt), sn = Math.sin(tilt);
     const ray = (u, v) => { const a = (u - 432) / F, b = (540 - v) / F; return [a, b * cs + sn, -cs + b * sn]; }, hang = (u, v, z = 0) => { const d = ray(u, v), t = (wz + z - eye[2]) / d[2]; return [eye[0] + d[0] * t, eye[1] + d[1] * t]; };
@@ -348,12 +323,10 @@ export async function makeMexico(stage, planet, kit) {
     await rest(); const floor = piece(sheetOf(26, 6.4), '#d98260', [0, 0, wz + 3.2], [-HALF, 0, 0]); { const q = floor.attributes.position, u = floor.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, q.getX(i) / 1.5, q.getZ(i) / 1.9); } root.add(kit.solid(floor, wallMat, { cast: false }));
     root.add(mesh(L)); const m = new THREE.Mesh(still(join([at(f.mural, [0, 0, wz])])), flagMat); m.receiveShadow = true; root.add(m);
     await rest(); const us = skeletons(three((u, v, z) => [...hang(u, v, z), wz + z], f.u), 0.82); root.add(us.root);
-    // a toy: where its head is in the photo (u, v), how big (pixels), and its scale, which also says how far away it stands
     const stand = (u, v, px, scale, o) => { const D = (0.56 * scale * F) / px, r = ray(u, v), p = eye.map((e, i) => e + r[i] * D); return { at: [p[0], p[1] - 0.79 * scale, p[2]], scale, look: 'street', ...o }; };
-    const l = ray(432, 540); return { root, mood: 'mexico', aspect: 0.8, cam: { p: eye, l: eye.map((e, i) => e + l[i] * 5), fov }, cast: { cece: stand(392, 822, 306, 0.44, { pose: 'selfie', turn: 0.05 }), svetlana: stand(212, 644, 178, 1.03, { pose: 'stand', turn: 0.12 }), james: stand(448, 602, 175, 1.12, { pose: 'stand', turn: 0 }), justin: stand(656, 584, 222, 1.12, { pose: 'stand', turn: -0.14 }) }, update(dt, t) { us.pose(0, 0, t); } };
+    const l = ray(432, 540); return { root, mood: 'mexico', aspect: 0.8, cam: { p: eye, l: eye.map((e, i) => e + l[i] * 5), fov }, cast: { cece: stand(392, 822, 306, 0.44, { pose: 'selfie', turn: 0.05, gaze: [0, 0.2] }), svetlana: stand(212, 644, 178, 1.03, { pose: 'stand', turn: 0.12, gaze: [0, 0.1] }), james: stand(448, 602, 175, 1.12, { pose: 'stand', turn: 0, gaze: [0, 0.1] }), justin: stand(656, 584, 222, 1.12, { pose: 'stand', turn: -0.14, gaze: [0, 0.15] }) }, update(dt, t) { us.pose(0, 0, t); } };
   })();
 
-  // ---- every picture
   const w = { stops, pieces, ground: [{ from: -7, kind: 'plaza' }], len: 26, set, play: { pinata: pin, bones(k) { awake = clamp(k); }, dusk },
     around(on) { orbit = on; awake = on ? 1 : awake; dusk(1); uShine.value = 0.6; const dm = domeItem.item; if (dm) { dm.z = -2.3; dm.h = 0.1; } const ch = pieces.find((p) => p.orbit === 0.27 && p.z < -4)?.item; if (ch) { ch.z = -3; ch.h = 0; ch.object.scale.setScalar(0.62); } },
     update(dt, t, beat, focus) {

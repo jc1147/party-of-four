@@ -1,27 +1,19 @@
-// Small things with a lot of charm: the plane that carries the four from world to world, the clouds around it, the hidden cat, and the splash of a missed jump.
-//   const plane = makePlane(stage, kit);  plane.power(1); plane.loop();        plane.seats: where the four sit, seats[0] is in front. plane.wheels: root is this high when it stands on the ground
-//   const clouds = makeClouds(stage, kit); clouds.show(1); clouds.speed(1);    stands at (0, 0, 0), on top of the planet. None are there before show
-//   const cat = makeTabby(stage, kit);    cat.act('peek'); cat.wear('santa');  looks toward +z. For 'peek' something has to stand in front of it below y 0
-//   const splash = makeSplash(stage, kit); splash.hit(x, y, z, 1);             y: the water there
 import { R } from './stage.js';
 const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, spow = (v, n) => Math.sign(v) * Math.abs(v) ** n;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, pop = (t) => { t = clamp(t) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t; };      // pop: comes in and swings over a little
 const kept = {}, tint = ({ THREE }, c) => (typeof c === 'string' ? (kept[c] ??= new THREE.Color(c)) : c);                    // every colour is read only once
 const blender = (stage) => { const A = Array.from({ length: 6 }, () => new stage.THREE.Color()); let i = 0; return (a, b, k) => { const o = A[(i = (i + 1) % 6)]; return o.copy(tint(stage, a)).lerp(tint(stage, b), clamp(k)); }; };      // the answer is only good for a moment: use it at once
 
-// a smooth line through rows [v, a, b, c...]: gives [a, b, c...] for any v
 const through = (rows) => (v) => {
   const n = rows.length - 1; v = clamp(v, rows[0][0], rows[n][0]); let i = 1; while (i < n && rows[i][0] < v) i++;
   const q = rows[i - 1], r = rows[i], h = r[0] - q[0], t = (v - q[0]) / h, s = (k, c) => { const a = rows[Math.max(0, k - 1)], b = rows[Math.min(n, k + 1)]; return (b[c] - a[c]) / (b[0] - a[0]); };
   return r.slice(1).map((_, j) => { const c = j + 1, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * q[c] + (t3 - 2 * t2 + t) * h * s(i - 1, c) + (3 * t2 - 2 * t3) * r[c] + (t3 - t2) * h * s(i, c); });
 };
 const memo = (rows) => { const f = through(rows), M = new Map(); return (v) => { let o = M.get(v); if (!o) M.set(v, (o = f(v))); return o; }; };                    // the same, but remembers its answers
-// n points at the same distance from each other along a line of many points
 const even = (P, n) => {
   const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(...P[i].map((v, j) => v - P[i - 1][j]))); let k = 1;
   return Array.from({ length: n }, (_, i) => { const d = (L[L.length - 1] * i) / (n - 1); while (k < P.length - 1 && L[k] < d) k++; const t = (d - L[k - 1]) / (L[k] - L[k - 1] || 1); return P[k].map((v, j) => mix(P[k - 1][j], v, clamp(t))); });
 };
-// a skin over f(u, v) -> [x, y, z]. The light on it is exact, so two neighbours in two colours meet without a seam
 const skin = ({ THREE }, f, [u0, u1, nu], [v0, v1, nv], flip = false) => {
   const P = [], N = [], T = [], I = [], e = 1e-3, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const out = (u, v, o) => { const a = sub(f(u + e, v), o), b = sub(f(u, v + e), o), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n) * (flip ? -1 : 1); return Math.abs(l) > 1e-9 ? [n[0] / l, n[1] / l, n[2] / l] : null; };
@@ -33,10 +25,8 @@ const skin = ({ THREE }, f, [u0, u1, nu], [v0, v1, nv], flip = false) => {
 };
 const many = ({ THREE }, geo, mat, n, cast = false) => { const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = false; return m; };
 
-// smoke and clouds: the light of every ball is pulled toward the light of the whole, so many balls look like one soft body
 const soften = ({ THREE }, g, f, k) => { const n = new THREE.Vector3(), c = new THREE.Vector3(), p = g.attributes.position, q = g.attributes.normal; for (let i = 0; i < p.count; i++) { f(c.fromBufferAttribute(p, i)); n.fromBufferAttribute(q, i).multiplyScalar(1 - k).addScaledVector(c.normalize(), k).normalize(); q.setXYZ(i, n.x, n.y, n.z); } return g; };
 
-// ================================================================ the plane
 export async function makePlane(stage, kit) {
   const { THREE } = stage, { piece, ball, pill, lathe, drum, tube, ring, cut } = kit, root = new THREE.Group(), model = new THREE.Group(), blend = blender(stage), roll = kit.dice(24);
   model.rotation.set(0.2, -0.3, 0.05); model.updateMatrix(); root.add(model);      // the nose and the open top come a little toward you, so wing, propeller and cockpit show even straight from the side
@@ -44,7 +34,6 @@ export async function makePlane(stage, kit) {
   const seats = [0.93, 0.31, -0.31, -0.93].map((x) => new THREE.Vector3(x, -0.21, 0).applyMatrix4(model.matrix).toArray());
 
   await kit.rest?.();
-  // ---- the body: a round tub. u goes around it, v from the edge of the cockpit over the side down to the keel. Rows: v, nose, tail, half width, height
   const H = memo([[0, 1.27, 1.25, 0.37, 0.0], [0.07, 1.31, 1.29, 0.415, 0.03], [0.18, 1.4, 1.42, 0.49, -0.05], [0.32, 1.5, 1.68, 0.545, -0.2], [0.52, 1.52, 1.66, 0.565, -0.46], [0.74, 1.38, 1.3, 0.49, -0.76], [0.9, 0.95, 0.85, 0.3, -0.93], [1, 0, 0, 0, -0.97]]);
   const E = 0.74, tail = (x) => smooth(-0.8, -1.72, x), side = (x, z, y) => [x, y * (1 - 0.66 * tail(x)), z * (1 - 0.52 * tail(x))];
   const hull = (u, v) => { const [a, b, w, y] = H(v), c = spow(Math.cos(u), E); return side(c * (c > 0 ? a : b), spow(Math.sin(u), E) * w, y); };
@@ -55,7 +44,6 @@ export async function makePlane(stage, kit) {
   const cowl = through([[0, 0.38, -0.16], [0.12, 0.475, -0.09], [0.3, 0.505, 0.06], [0.48, 0.49, 0.2], [0.64, 0.425, 0.315], [0.78, 0.31, 0.375], [0.88, 0.2, 0.385], [0.94, 0.15, 0.35], [1, 0, 0.34]]);
 
   await kit.rest?.();
-  // ---- the wing: low, so the four stay in view. v from tip to tip
   const wing = (span, chord, thick, x0, y0, up = 0) => (u, v) => { const k = Math.sqrt(Math.max(0, 1 - Math.abs(v) ** 5)), c = chord * k * (1 - 0.16 * Math.abs(v)), s = Math.sin(u); return [x0 - 0.06 * Math.abs(v) + (c / 2) * Math.cos(u), y0 + up * Math.abs(v) + (thick / 2) * k * (1 - 0.3 * Math.abs(v)) * s * (s < 0 ? 0.7 : 1), v * span]; };
   const W = wing(1.8, 1.14, 0.25, 0.22, -0.7, 0.05), S = wing(0.74, 0.48, 0.12, -1.5, -0.03);
   await kit.rest?.();
@@ -67,30 +55,24 @@ export async function makePlane(stage, kit) {
   const body = kit.solid([
     piece(skin(stage, hull, [0, TAU, 72], [0, 0.32, 10]), (x, y) => blend('#ff3a48', RED, smooth(0.03, -0.12, y))), piece(skin(stage, hull, [0, TAU, 72], [0.32, 0.52, 5]), cream), piece(skin(stage, hull, [0, TAU, 72], [0.52, 1, 16]), red),
     piece(skin(stage, pit, [0, TAU, 40], [0, 1, 8], true), (x, y) => blend('#8a4a2c', '#2a1016', smooth(-0.02, -0.26, y))), piece(tube(rim, 0.04, 72, 8, true), (x, y, z, nx, ny) => blend('#7b3f20', '#d08a4c', 0.5 + 0.5 * ny)),
-    // the round nose in cream
     piece(lathe(Array.from({ length: 27 }, (_, i) => cowl(i / 26)), 40), (x, y, z) => blend(blend(CREAM, '#eac89c', smooth(0, 0.5, x)), '#7a4a35', smooth(0.2, 0.15, Math.hypot(x, z)) * smooth(0.1, 0.3, y))).rotateZ(-Math.PI / 2).translate(1.3, -0.44, 0),
-    // wing, tail and fin
     band(W, 0, 0.56, red, 5), band(W, 0.56, 0.8, CREAM, 3), band(W, 0.8, 1, (x, y) => blend(RED, DEEP, smooth(-0.64, -0.76, y)), 9), band(S, 0, 1, (x, y) => blend(CREAM, '#e2b98c', smooth(0, -0.08, y)), 10),
     piece(cut((s) => { s.moveTo(-1.2, -0.14); s.bezierCurveTo(-1.34, -0.02, -1.33, 0.3, -1.42, 0.55); s.bezierCurveTo(-1.5, 0.78, -1.86, 0.78, -1.88, 0.52); s.bezierCurveTo(-1.89, 0.3, -1.76, 0.12, -1.72, -0.14); s.lineTo(-1.2, -0.14); }, 0.045, 0.03, 14), (x, y) => blend(CREAM, '#e8c79c', smooth(0.2, -0.15, y))),
-    // wheels on short legs
     [1, -1].map((s) => [piece(pill(0.045, 0.3, 10, 4), CREAM, [0.8, -0.93, s * 0.34], [s * -0.35, 0, 0.15]), piece(drum(0.17, 0.14, 0.055, 22), '#2b2430', [0.84, -1.12, s * 0.44], [Math.PI / 2, 0, 0]), piece(drum(0.085, 0.17, 0.03, 16), CREAM, [0.84, -1.12, s * 0.44], [Math.PI / 2, 0, 0])]),
     piece(pill(0.025, 0.14, 8, 3), CREAM, [-1.32, -0.42, 0], [0, 0, -0.35]), piece(drum(0.08, 0.08, 0.03, 16), '#2b2430', [-1.36, -0.53, 0], [Math.PI / 2, 0, 0]),
   ], 'gloss'); model.add(body, kit.solid(wreath.map((g) => kit.at(g, [-1.61, 0.36, 0], [0, 0, -0.1])), 'toy'));
 
   await kit.rest?.();
-  // ---- PARTY OF FOUR on the cream stripe, both sides
   const words = kit.texture(kit.canvas(1024, 112, () => {})), write = () => { const c = words.image, g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); g.fillStyle = '#d3122e'; g.font = '92px "Titan One", "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const t = 'PARTY OF FOUR', w = g.measureText(t).width; g.save(); g.translate(512, 60); g.scale(Math.min(1.2, 980 / w), 1); g.fillText(t, 0, 0); g.restore(); words.needsUpdate = true; };
   write(); document.fonts?.load('92px "Titan One"', 'PARTY').then(write, () => {});
   const label = new THREE.Mesh(kit.join([1, -1].map((s) => skin(stage, (a, b) => onSide(s * mix(-0.98, 0.98, a), mix(0.505, 0.335, b), s, 0.004), [0, 1, 26], [0, 1, 3]))), kit.edge(new THREE.MeshStandardMaterial({ map: words, transparent: true, roughness: 0.3, depthWrite: false }))); label.renderOrder = 1; model.add(label);
 
   await kit.rest?.();
-  // ---- the little windshield
   const glassAt = (u, v) => { const p = hull(u, 0.05), k = Math.sqrt(Math.max(0, 1 - (u / 0.5) ** 2)); return [p[0] - 0.05 * v * k, p[1] + 0.02 + 0.31 * v * k, p[2] * (1 - 0.06 * v)]; }, top = Array.from({ length: 21 }, (_, i) => glassAt(-0.5 * Math.cos((i / 20) * Math.PI), 1));
   const glass = new THREE.Mesh(skin(stage, glassAt, [-0.499, 0.499, 22], [0, 1, 6]), new THREE.MeshStandardMaterial({ color: '#d9f3ff', transparent: true, opacity: 0.34, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 })); glass.renderOrder = 2; model.add(glass);
   body.geometry = kit.join([body.geometry, piece(tube(top, 0.022, 44, 7), CREAM)]);
 
   await kit.rest?.();
-  // ---- the propeller: candy cane blades, and the soft disc they turn into
   const prop = new THREE.Group(); prop.position.set(1.74, -0.44, 0); model.add(prop);
   const cane = (x, y, z) => tint(stage, Math.sin((y + z * 0.35) * 30) > 0 ? '#ffffff' : '#f0203a'), blades = kit.solid([0, 1, 2].map((i) => piece(ball(0.5, 10, 30), cane, [0, 0.36, 0], [0, 0.45, 0], [0.09, 0.62, 0.21])).map((g, i) => g.rotateX((i / 3) * TAU)).concat(piece(ball(0.15, 22, 16), (x) => blend('#d10f2b', '#ff2f45', smooth(-0.1, 0.1, x)), [0.05, 0, 0], [0, 0, 0], [1.15, 1, 1])), 'gloss'); prop.add(blades);
   const blur = kit.texture(kit.canvas(256, 256, (g) => {
@@ -100,7 +82,6 @@ export async function makePlane(stage, kit) {
   const disc = new THREE.Mesh(new THREE.CircleGeometry(0.68, 40).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ map: blur, transparent: true, side: THREE.DoubleSide, depthWrite: false })); disc.renderOrder = 3; prop.add(disc);
 
   await kit.rest?.();
-  // ---- Christmas lights around the edge of the wing
   const edge = (s) => { const P = []; for (let i = 0; i <= 80; i++) { const a = mix(-1, 1, i / 80), v = 0.45 + 0.542 * (1 - Math.abs(a) ** 2.4), q = W(a < 0 ? 0.75 : Math.PI - 0.75, v); P.push([q[0], q[1] + 0.012, q[2] * s]); } return P; }, spots = [1, -1].flatMap((s) => even(edge(s), 13)), B = spots.length, GLOW = ['#ffd23c', '#39e06a', '#3fb4ff', '#ff5fc0', '#ff8a2a'].map((c) => new THREE.Color(c));
   model.add(kit.solid([1, -1].map((s) => piece(tube(even(edge(s), 40), 0.014, 64, 5), PINE)).concat(spots.map((p) => piece(new THREE.CylinderGeometry(0.03, 0.036, 0.05, 8), PINE, [p[0], p[1] + 0.02, p[2]]))), 'toy', { cast: false }));
   const bulbs = many(stage, piece(lathe([[0, 0], [0.036, 0.008], [0.05, 0.03], [0.054, 0.052], [0.05, 0.078], [0.038, 0.105], [0.02, 0.128], [0, 0.136]], 10), (x, y, z, a, b, c) => blend('#ffffff', '#a8a8a8', smooth(0.1, 0, y)).multiplyScalar(1 + 5 * smooth(0.86, 0.97, a * -0.35 + b * 0.45 + c * 0.82))), new THREE.MeshBasicMaterial({ vertexColors: true }), B), O = new THREE.Object3D(), C = new THREE.Color();
@@ -108,7 +89,6 @@ export async function makePlane(stage, kit) {
   const shine = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: kit.dot, vertexColors: true, size: 0.46, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); shine.geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots.flatMap((p) => [p[0], p[1] + 0.09, p[2]]), 3)); shine.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(B * 3), 3)); shine.frustumCulled = false; shine.renderOrder = 4; model.add(shine);
 
   await kit.rest?.();
-  // ---- two soft trails behind the wing tips. They remember where the tips were and the wind carries them back, so in a loop they curl. Ribbons that always turn to the camera
   const LONG = 44, GAP = 1 / 38, AGE = LONG * GAP, WIND = 3.7, way = [], idx = [], path = []; let ink = 1; for (const s of [0, 1]) for (let i = 0; i <= LONG; i++) for (const e of [-1, 1]) { const n = way.length / 2; way.push(e, s); if (i < LONG && e < 0) idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }
   const air = new THREE.BufferGeometry(), spot = new THREE.BufferAttribute(new Float32Array(way.length * 2), 4).setUsage(THREE.DynamicDrawUsage), next = new THREE.BufferAttribute(new Float32Array(way.length * 2), 4).setUsage(THREE.DynamicDrawUsage);
   air.setAttribute('position', new THREE.BufferAttribute(new Float32Array((way.length / 2) * 3), 3)); air.setAttribute('spot', spot); air.setAttribute('next', next); air.setAttribute('way', new THREE.Float32BufferAttribute(way, 2)); air.setIndex(idx);      // spot: place and age 0..1. next: where it goes on, and how much smoke. way: which edge, which wing
@@ -124,7 +104,6 @@ export async function makePlane(stage, kit) {
   };
 
   await kit.rest?.();
-  // ---- a heart of smoke behind the plane. Each trail writes one half: from the tip up, over the top and into the middle
   const HALF = 17, half = even(Array.from({ length: 90 }, (_, i) => { const a = Math.PI * (1 - i / 89); return [16 * Math.sin(a) ** 3 * 0.084, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) * 0.084, 0]; }), HALF);
   const puffs = half.flatMap((p, i) => (i === 0 || i === HALF - 1 ? [0] : [1, -1]).flatMap((s) => (i > HALF - 3 ? [0] : [0, 1]).map((k) => { const a = roll() * TAU, d = k ? 0.17 + 0.04 * roll() : 0.05 * roll(); return { p: [p[0] * s + Math.cos(a) * d, p[1] + Math.sin(a) * d, k ? 0.06 : (roll() - 0.5) * 0.12], r: k ? 0.1 + 0.05 * roll() : (0.2 + 0.055 * roll()) * (i > HALF - 3 ? 0.8 : 1), at: i / (HALF - 1), go: roll(), turn: roll() * 6 }; })));      // one big puff at every step and a small one at its side
   const smoke = many(stage, soften(stage, piece(ball(1, 12, 9), (x, y) => blend('#ffffff', '#ffc2d6', smooth(0.35, -0.9, y))), (c) => c.set(-0.1, 0.5, 0.6), 0.42), kit.finish('cloth'), puffs.length), home = new THREE.Matrix4(), V = new THREE.Vector3(), hang = () => home.makeTranslation(root.position.x, root.position.y + 1.05, root.position.z - 1.25); away(smoke, home); smoke.visible = false; root.add(smoke);
@@ -137,7 +116,6 @@ export async function makePlane(stage, kit) {
   const plane = {
     root, seats, wheels,                                                     // wheels: so high above the ground is root when the plane stands on it
     power(k = 1, at = false) { want = clamp(k); if (at) now = want; },        // 0: the propeller stands, 1: full flight with trails
-    // 1: the two trails write a heart into the air behind the plane (1 second), it stays a while, then the wind takes it. Between 0 and 1: that much of it stands still behind the plane. 0: no heart
     heart(k = 1) { held = 0; play = -1; if (k >= 1) { play = 0; hang(); } else drawHeart((held = clamp(k)) && (hang(), held)); },
     loop() { plane.heart(1); return 4; },                                      // the same, and tells how many seconds it takes
     update(dt, t) {
@@ -155,10 +133,8 @@ export async function makePlane(stage, kit) {
   return plane;
 }
 
-// ================================================================ the clouds
 export function makeClouds(stage, kit) {
   const { THREE } = stage, root = new THREE.Group(), blend = blender(stage), roll = kit.dice(5), O = new THREE.Object3D(), W = 9.5;
-  // a cloud: a few balls with a flat belly. The light goes over it as over one soft body
   const cloud = (balls) => { const g = kit.join(balls.map(([x, y, z, r]) => kit.ball(r, Math.round(8 + r * 18), Math.round(6 + r * 10)).translate(x, y, z))), p = g.attributes.position; soften(stage, g, (c) => c.set(c.x * 0.5, c.y + 0.16, c.z * 1.1 + 0.1), 0.52);
     for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.16) p.setY(i, -0.16 + (p.getY(i) + 0.16) * 0.28);
     return kit.paint(g, (x, y) => blend('#bcd8f7', '#ffffff', smooth(-0.24, 0.3, y))); };
@@ -166,7 +142,6 @@ export function makeClouds(stage, kit) {
     cloud([[0, 0.24, 0, 0.56], [-0.62, 0.08, 0.05, 0.4], [0.64, 0.1, 0, 0.43], [-0.3, 0.5, -0.12, 0.4], [0.36, 0.46, 0.02, 0.36], [-1.02, -0.02, 0, 0.26], [1.06, 0, 0.05, 0.28], [0.05, 0.02, 0.32, 0.4]]),
     cloud([[-0.12, 0.2, 0, 0.5], [0.44, 0.08, 0.04, 0.38], [-0.6, 0.02, 0.06, 0.33], [0.16, 0.4, -0.1, 0.36], [0.84, -0.02, 0, 0.22], [0.0, 0, 0.26, 0.34]]),
     cloud([[0, 0.14, 0, 0.4], [0.38, 0.02, 0.03, 0.27], [-0.38, 0.0, 0.03, 0.29], [0.1, 0, 0.2, 0.28]])];
-  // where they float: [shape, height, depth, size, x]. The plane flies at about 2.7 above the top of the planet
   const fleet = [[0, 5.2, -5.2, 1.1, -5.2], [1, 6.2, -6, 1.15, 1.6], [0, 3.6, -6, 1.3, 6.8], [1, 4.7, -3.6, 0.7, 4.4], [2, 5.9, -3.4, 0.72, -1.5], [1, 2.6, -4.6, 0.95, -3.5], [0, 0.55, -4.6, 1.5, 0.7], [0, 0.35, -3.6, 1.25, 5.3], [1, 0.3, -3.2, 1.3, -4.6], [2, 1.55, -2.3, 0.8, 2.7], [1, 0.95, -3.4, 0.9, 8.9], [2, 0.75, 1.4, 0.5, -2.3], [2, 0.4, 1.8, 0.62, 3.2], [1, 0.2, 1.6, 0.52, 7.8]].map(([k, y, z, s, x]) => ({ k, y, z, s, x, a: roll() * 6, in: roll() }));
   const mesh = shapes.map((g, k) => { const m = many(stage, g, kit.finish('cloth'), fleet.filter((f) => f.k === k).length); root.add(m); return m; });
   let want = 0, now = 0, v = 1, fast = 1;
@@ -183,13 +158,11 @@ export function makeClouds(stage, kit) {
   clouds.update(0, 0); return clouds;
 }
 
-// ================================================================ the hidden cat
 export async function makeTabby(stage, kit) {
   const { THREE } = stage, { piece, ball, pill, tube } = kit, blend = blender(stage), root = new THREE.Group(), all = new THREE.Group(); root.add(all);
   const FUR = '#b09a80', DARK = '#3a2f28', PALE = '#e2d2b9', WHITE = '#fffaf0', PINK = '#ef8f92', line = (v, w) => smooth(w, w * 0.55, Math.abs(v));
 
   await kit.rest?.();
-  // ---- the head, its middle at (0, 0, 0)
   const headFur = (x, y, z) => { const a = Math.abs(x); let k = 0; if (y > 0.035 || z < -0.02) k = Math.max(line(x, 0.012), line(a - 0.036 - Math.max(0, y - 0.05) * 0.15, 0.011) * (y > 0.055 || z < 0 ? 1 : 0)); if (a > 0.075 && z > -0.06 && y < 0.03) k = Math.max(k, line(y + 0.004 + (a - 0.09) * 0.4, 0.0085), line(y + 0.042 + (a - 0.09) * 0.4, 0.0085)); if (z < -0.03) k = Math.max(k, 0.85 * line(((y + 0.2) % 0.05) - 0.025, 0.012)); return blend(blend(FUR, PALE, smooth(-0.01, -0.07, y) * smooth(-0.02, 0.05, z)), DARK, k); };
   const ear = (s) => [piece(kit.bend(kit.cone(0.052, 0.1, 18), (x, y, z) => [x, y, z * 0.55]), (x, y) => blend(FUR, DARK, smooth(0.0, 0.05, y)), [s * 0.079, 0.106, -0.012], [-0.08, 0, s * -0.36]), piece(kit.cone(0.034, 0.07, 14), PINK, [s * 0.077, 0.099, 0.006], [-0.08, 0, s * -0.36], [1, 1, 0.55])];
   const headG = [piece(ball(0.125, 48, 34), headFur, [0, 0, 0], [0, 0, 0], [1.14, 0.94, 0.96]), ear(1), ear(-1), [1, -1].map((s) => piece(ball(0.04, 14, 10), WHITE, [s * 0.028, -0.041, 0.1], [0, 0, 0], [1, 0.84, 0.8])), piece(ball(0.032, 12, 10), WHITE, [0, -0.066, 0.09]), piece(ball(0.017, 12, 8), PINK, [0, -0.012, 0.132], [0, 0, 0], [1.15, 0.8, 0.8]), piece(tube([[0, -0.03, 0.134], [0, -0.044, 0.135]], 0.003, 3, 5), '#7a4b45'), [1, -1].map((s) => piece(tube([[0, -0.044, 0.135], [s * 0.012, -0.05, 0.136], [s * 0.026, -0.045, 0.133]], 0.0032, 6, 5), '#7a4b45'))];
@@ -198,7 +171,6 @@ export async function makeTabby(stage, kit) {
   const shut = kit.solid([1, -1].map((s) => piece(tube([[-0.028, 0, -0.004], [-0.015, -0.014, 0.003], [0.0, -0.018, 0.005], [0.015, -0.014, 0.003], [0.028, 0, -0.004]], 0.0062, 12, 6), '#2a211c', [s * 0.06, 0, 0.1135], [0, s * 0.42, 0])), 'toy', { cast: false }); shut.position.y = 0.014; head.add(shut);
 
   await kit.rest?.();
-  // ---- bodies: one that sits, one that sleeps
   const B = memo([[0, 0, 0, 0, -0.03], [0.1, 0.004, 0.105, 0.11, -0.03], [0.32, 0.065, 0.147, 0.152, -0.035], [0.62, 0.165, 0.118, 0.115, -0.012], [0.86, 0.25, 0.082, 0.078, 0.014], [1, 0.285, 0, 0, 0.018]]), pear = (u, v) => { const [y, a, b, z] = B(v); return [Math.sin(u) * a, y, Math.cos(u) * b + z]; };
   const coat = (x, y, z) => { const a = Math.abs(Math.atan2(x, z + 0.03)), back = smooth(0.75, 1.1, a), k = back * line(((y + a * 0.02 + 0.5) % 0.052) - 0.026, 0.0155) * smooth(0.012, 0.03, y); return blend(blend(FUR, PALE, smooth(0.95, 0.5, a)), DARK, k); };
   const leg = (s) => [piece(ball(0.5, 14, 30), (x, y) => blend(blend(blend(WHITE, FUR, smooth(-0.3, -0.12, y)), PALE, smooth(0.08, 0.36, y)), DARK, 0.8 * (line(y + 0.02, 0.055) + line(y - 0.17, 0.055))), [s * 0.052, 0.1, 0.086], [-0.12, 0, 0], [0.076, 0.21, 0.08]), piece(ball(0.043, 14, 10), WHITE, [s * 0.053, 0.026, 0.114], [0, 0, 0], [0.95, 0.66, 1.15]), piece(ball(0.05, 14, 10), (x, y, z) => blend(FUR, WHITE, smooth(0, 0.02, z)), [s * 0.128, 0.03, 0.05], [0, s * 0.35, 0], [0.86, 0.62, 1.3])];
@@ -209,7 +181,6 @@ export async function makeTabby(stage, kit) {
   all.add(sat, curl, paws);
 
   await kit.rest?.();
-  // ---- the tail: a tube around a line that moves, bent anew in every picture
   const K = 26, SIDE = 9, STEP = 0.0165, wag = kit.paint(new THREE.CylinderGeometry(1, 1, K - 1, SIDE, K - 1, true), (x, y) => { const i = Math.round(y + (K - 1) / 2); return tint(stage, i > K - 6 || i % 7 > 4 ? DARK : FUR); }), tail = kit.solid(wag, 'toy'), line3 = Array.from({ length: K }, () => new THREE.Vector3()), T3 = new THREE.Vector3(), N3 = new THREE.Vector3(), U3 = new THREE.Vector3(); tail.frustumCulled = false; all.add(tail);
   const bendTail = (flat) => {                                                // flat: it lies on the ground
     const p = wag.attributes.position, q = wag.attributes.normal; U3.set(0, flat ? 1 : 0, flat ? 0 : 1);
@@ -219,7 +190,6 @@ export async function makeTabby(stage, kit) {
   };
 
   await kit.rest?.();
-  // ---- hats
   const hats = {
     santa: kit.solid([piece(kit.bend(kit.lathe([[0.074, 0], [0.066, 0.04], [0.046, 0.085], [0.022, 0.125], [0, 0.145]], 18), (x, y, z) => [x + y * y * 4.2, y - y * y * 1.6, z]), (x, y) => blend('#b30f27', '#ff2b40', smooth(0, 0.08, y))), piece(kit.ring(0.072, 0.021, 26, 8), '#ffffff', [0, 0.004, 0], [Math.PI / 2, 0, 0]), piece(ball(0.03, 12, 10), '#ffffff', [0.092, 0.112, 0])], 'toy'),
     crown: kit.solid([piece(skin(stage, (u, v) => { const h = 0.034 + 0.038 * Math.abs(Math.cos(u * 2.5)) ** 1.5, r = 0.06 + 0.012 * Math.min(v, 2 - v); return v < 1 ? [Math.sin(u) * (r + 0.004), h * v, Math.cos(u) * (r + 0.004)] : [Math.sin(u) * (r - 0.004), h * (2 - v), Math.cos(u) * (r - 0.004)]; }, [0, TAU, 60], [0, 2, 8]), '#ffc62e'), ...[0, 1, 2, 3, 4].map((i) => piece(ball(0.0125, 8, 6), '#ffdf7a', [Math.sin((i / 5) * TAU) * 0.072, 0.078, Math.cos((i / 5) * TAU) * 0.072])), ...[0.5, 1.5, 4.5].map((i) => piece(ball(0.0105, 8, 6), '#ff2f7d', [Math.sin((i / 5) * TAU) * 0.066, 0.018, Math.cos((i / 5) * TAU) * 0.066]))], 'gloss') };
@@ -253,17 +223,13 @@ export async function makeTabby(stage, kit) {
   cat.update(0, 0); return cat;
 }
 
-// ================================================================ the splash
 export function makeSplash(stage, kit) {
   const { THREE } = stage, { piece, ball, lathe } = kit, root = new THREE.Group(), blend = blender(stage), roll = kit.dice(77), N = 4, D = 13, LIFE = 1.5, O = new THREE.Object3D(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3();
   const wet = kit.finish('gloss', { roughness: 0.12, emissive: '#12a4d2', emissiveIntensity: 0.34 }), TEETH = 8, water = (a, b) => (x, y) => blend('#12b5e2', '#ffffff', smooth(a, b, y));
-  // the crown: a thick wall of water with round tongues
   const high = (u) => 0.27 + 0.36 * (0.5 + 0.5 * Math.cos(u * TEETH)) ** 1.4, wide = (k) => 0.44 + 0.27 * k ** 1.7, wall = (u, v) => { const k = v < 1 ? v : 2 - v, r = wide(k) + (v < 1 ? 1 : -1) * 0.06 * Math.sqrt(Math.max(0, 1 - k ** 3)); return [Math.sin(u) * r, k * high(u), Math.cos(u) * r]; };
   const crown = many(stage, kit.join([piece(skin(stage, wall, [0, TAU, 72], [0, 2, 10]), water(0.02, 0.58)), ...Array.from({ length: TEETH }, (_, i) => { const a = (i / TEETH) * TAU, r = wide(1) + 0.012; return piece(ball(0.088, 10, 8), '#ffffff', [Math.sin(a) * r, 0.62, Math.cos(a) * r], [0, 0, 0], [1, 1.2, 1]); })]), wet, N);
-  // the column, with a round head
   const col = through([[0, 0.4, 0], [0.08, 0.3, 0.05], [0.24, 0.165, 0.28], [0.45, 0.125, 0.62], [0.66, 0.15, 0.95], [0.82, 0.19, 1.18], [0.94, 0.12, 1.36], [1, 0, 1.4]]), jet = many(stage, piece(lathe(Array.from({ length: 25 }, (_, i) => col(1 - (1 - i / 24) ** 1.5)).map(([r, y]) => [Math.max(0, r), y]), 18), water(0.05, 0.95)), wet, N);
   const drops = many(stage, piece(ball(1, 9, 7), (x, y) => blend('#46d2f0', '#ffffff', smooth(-0.9, 0.7, y))), wet, N * D);
-  // foam rings on the water, bent like the planet. They lie a little above it and count as a little nearer, so no wave swallows them
   const flat = new THREE.PlaneGeometry(2, 2, 14, 14).rotateX(-Math.PI / 2), age = new THREE.InstancedBufferAttribute(new Float32Array(N * 2), 2).setUsage(THREE.DynamicDrawUsage); flat.setAttribute('age', age);
   const rings = many(stage, flat, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
     vertexShader: `attribute vec2 age; varying vec2 p, a; void main() { p = position.xz; a = age; vec4 w = instanceMatrix * vec4(position, 1.0); float s = length(instanceMatrix[0].xyz), r = length(p) * s; w.xyz += normalize(instanceMatrix[1].xyz) * (0.07 - r * r / ${(2 * R).toFixed(1)}); vec4 v = modelViewMatrix * w, n = projectionMatrix * (v + vec4(0.0, 0.0, 0.1, 0.0)); gl_Position = projectionMatrix * v; gl_Position.z = n.z / n.w * gl_Position.w; }`,

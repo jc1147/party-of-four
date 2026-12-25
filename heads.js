@@ -1,23 +1,16 @@
-// The four heads, vinyl toys with a likeness. Everything is sculpted here: one smooth lump per person (a distance field), and hair, hats, glasses and mouths laid onto it.
-//   const h = makeHead(stage, kit, 'justin'); h.wear('beach'); h.mouth(0.6); h.blink(0); h.gaze(0.3, 0); h.update(dt, t, { vx, vy, spin });
-// root's origin is the neck joint, the face looks to +z. One look is one mesh with everything, one for eyes and mouth, and one for Cece's and James's glasses: 2 or 3 draw calls.
-// What moves is a morph: hair (x, z, flare), jaw, mouth, blink, gaze (gx, gy).
 const { abs, min, max, sin, cos, asin, sqrt, exp, pow, PI, atan2, sign } = Math, TAU = PI * 2, RAD = PI / 180;
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ramp = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); }, bell = (v, w) => exp(-((v / w) ** 2));
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const dim = (c, k) => [c[0] * k, c[1] * k, c[2] * k], blend = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 const dir = (a, b) => [sin(a) * cos(b), sin(b), cos(a) * cos(b)], swing = (a, b, t) => { const c = clamp(a[0] * b[0] + a[1] * b[1] + a[2] * b[2], -1, 1), o = Math.acos(c), s = sin(o); return s < 1e-4 ? a : unit(add([a[0] * sin((1 - t) * o) / s, a[1] * sin((1 - t) * o) / s, a[2] * sin((1 - t) * o) / s], b, sin(t * o) / s)); };
-// a smooth curve through points (t 0..1, round: it closes), and a smooth y(x) through [x, y] pairs
 const curve = (P, round = false) => (t) => { const m = P.length, n = round ? m : m - 1, x = (round ? t - Math.floor(t) : clamp(t)) * n, i = min(n - 1, x | 0), f = x - i, q = (k) => (round ? P[(k + m) % m] : P[clamp(k, 0, m - 1)]), a = q(i - 1), b = q(i), c = q(i + 1), d = q(i + 2); return b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f * f * f)); };
 const line = (P) => (x) => { let i = 0; while (i < P.length - 2 && x > P[i + 1][0]) i++; const m = (k) => { const a = P[max(0, k - 1)], b = P[min(P.length - 1, k + 1)]; return (b[1] - a[1]) / (b[0] - a[0]); }, a = P[i], b = P[i + 1], h = b[0] - a[0], t = clamp((x - a[0]) / h), t2 = t * t, t3 = t2 * t; return a[1] * (2 * t3 - 3 * t2 + 1) + m(i) * h * (t3 - 2 * t2 + t) + b[1] * (3 * t2 - 2 * t3) + m(i + 1) * h * (t3 - t2); };
 const smin = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
 const egg = (x, y, z, rx, ry, rz) => { const a = x / rx, b = y / ry, c = z / rz, l = sqrt(a * a + b * b + c * c), p = a / rx, q = b / ry, r = c / rz, m = sqrt(p * p + q * q + r * r); return m > 1e-9 ? (l * (l - 1)) / m : -min(rx, ry, rz); };
 
-// ---- how each finish shines: [roughness, metal]. A tiny picture holds them, so one mesh can have them all
 const FINISH = { skin: [0.56, 0], hair: [0.4, 0], vinyl: [0.55, 0], cloth: [0.9, 0], fur: [1, 0], gloss: [0.13, 0], satin: [0.3, 0], gold: [0.3, 0.3], chrome: [0.12, 1] }, NAMES = Object.keys(FINISH);
 
-// ---- the people. skull: half width. jaw: half width, height. angle: the corner of the jaw, x, y, size. chin: half width, half height, height. smile: height of the corners, then [calm, laughing]: half width, how deep the upper and the lower edge hang
 export const SKIN = { justin: '#dfa97f', cece: '#e0aa85', svetlana: '#fcd2b5', james: '#fac8aa' };           // for arms, legs and necks too
 const WHO = {
   justin: { skin: SKIN.justin, deep: '#c4704a', blush: '#d8603e', rosy: 0.3, lip: '#b5674c', hair: '#1c1412', shine: '#5a4c45', brow: '#1f1512', eye: ['#140a07', '#5b3420'], skull: 0.21, jaw: [0.194, 0.166], angle: [0.1, 0.1, 0.08], chin: [0.086, 0.06, 0.038], cheek: 0.062, nose: [0.035, 0.028, 0.208],
@@ -30,23 +23,19 @@ const WHO = {
     eyes: { x: 0.087, y: 0.272, rx: 0.0235, ry: 0.031 }, brows: { p: [[0.036, 0.34], [0.086, 0.35], [0.142, 0.323]], r: 0.0116 }, smile: { y: 0.15, w: [0.071, 0.08], up: [0.004, 0.005], low: [0.037, 0.092], teeth: 0.031, lip: [0.0046, 0.0068] } },
 };
 
-// ---- clay: painted nets, melted into one mesh
 class Clay {
   constructor(four = false) { this.at = []; this.color = []; this.shine = []; this.index = []; this.moves = {}; this.poles = []; this.four = four; }
   get size() { return this.at.length / 3; }
-  // nu x nv cells: at(u, v) gives a point, look(u, v, p) a colour. round, loop: the net closes along u, along v. out: a direction the outside looks to (else: away from its own middle). moves: name -> (p, u, v) => how far a point goes
   grid(nu, nv, at, look, { round = false, loop = false, finish = 'vinyl', out = null, moves = null, skip = null } = {}) {
     const base = this.size, w = round ? nu : nu + 1, h = loop ? nv : nv + 1, A = this.at, shine = (NAMES.indexOf(finish) + 0.5) / NAMES.length, go = Object.entries(moves || {}).filter(([, f]) => f).map(([k, f]) => { const a = []; (this.moves[k] ??= []).push([base, a]); return [f, a]; }), gone = skip ? [] : null, T = [];
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = i / nu, v = j / nv, p = at(u, v), c = look(u, v, p); A.push(p[0], p[1], p[2]); this.color.push(c[0], c[1], c[2]); if (this.four) this.color.push(c[3] ?? 1); this.shine.push(shine, 0.5); for (const [f, a] of go) { const q = f(p, u, v); a.push(q[0], q[1], q[2]); } gone?.push(skip(p, u, v)); }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * w + i, b = j * w + ((i + 1) % w), J = ((j + 1) % h) * w, c = J + ((i + 1) % w), d = J + i; if (gone && gone[a] && gone[b] && gone[c] && gone[d]) continue; T.push(a, b, c, a, c, d); }
-    // which side is outside
     const m = [0, 0, 0], n = this.size - base; for (let i = 0; i < n * 3; i++) m[i % 3] += A[base * 3 + i] / n; let s = 0;
     for (let i = 0; i < T.length; i += 3) { const P = (k) => { const q = (base + T[i + k]) * 3; return [A[q] - m[0], A[q + 1] - m[1], A[q + 2] - m[2]]; }, a = P(0), b = P(1), c = P(2); if (out) { const q = cross(sub(b, a), sub(c, a)); s += q[0] * out[0] + q[1] * out[1] + q[2] * out[2]; } else { const q = cross(b, c); s += a[0] * q[0] + a[1] * q[1] + a[2] * q[2]; } }
     for (let i = 0; i < T.length; i += 3) s < 0 ? this.index.push(base + T[i], base + T[i + 2], base + T[i + 1]) : this.index.push(base + T[i], base + T[i + 1], base + T[i + 2]);
     for (const j of loop ? [] : [0, nv]) { const q = (base + j * w) * 3; if (abs(A[q] - A[q + 3]) + abs(A[q + 1] - A[q + 4]) + abs(A[q + 2] - A[q + 5]) < 1e-6) this.poles.push([base + j * w, w]); }
     return this;
   }
-  // a round limb along a path. ref: where its front looks (or a function of the point), size(v) gives the radius to the side and to the front
   limb(nu, nv, path, ref, size, look, more = {}) {
     const K = []; for (let j = 0; j <= nv; j++) { const v = j / nv, p = path(v), T = unit(sub(path(more.loop ? v + 0.01 : min(1, v + 0.01)), path(more.loop ? v - 0.01 : max(0, v - 0.01)))), S = unit(cross(T, typeof ref === 'function' ? ref(p, v) : ref)), F = cross(S, T); K.push([p, S, F, size(v)]); }
     return this.grid(nu, nv, (u, v) => { const [p, S, F, r] = K[Math.round(v * nv)], a = u * TAU, k = r[2] ? r[2](a) : 1, x = sin(a) * r[0] * k, z = cos(a) * r[1] * k; return [p[0] + S[0] * x + F[0] * z, p[1] + S[1] * x + F[1] * z, p[2] + S[2] * x + F[2] * z]; }, look, { round: true, ...more });
@@ -60,17 +49,14 @@ class Clay {
   }
 }
 
-// ---- the lump: the head without hair, and ways to find its skin
 const MID = [0, 0.24, 0], lumps = {};
 const lump = (who) => (lumps[who] ??= (() => {
   const P = WHO[who], [jw, jy] = P.jaw, [ax, ay, ar] = P.angle, [cw, ch, cy] = P.chin, [nw, nh, ny] = P.nose, k = P.cheek;
   const f = (x, y, z) => { const X = abs(x); let d = egg(x, y - 0.303, z + 0.012, P.skull, 0.23, 0.232); d = smin(d, egg(x, y - jy, z - 0.022, jw, 0.155, 0.188), 0.1); d = smin(d, egg(X - ax, y - ay, z - 0.045, ar, ar * 0.95, 0.105), 0.09); d = smin(d, egg(x, y - cy, z - 0.118, cw, ch, 0.072), 0.075); d = smin(d, egg(X - 0.122, y - 0.194, z - 0.142, k, k * 0.85, 0.052), 0.08); d = smin(d, egg(x, y - 0.255, z - 0.212, 0.016, 0.05, 0.02), 0.035); return smin(d, egg(x, y - ny, z - 0.236, nw, nh, 0.034), 0.022); };
   const hit = (d, lift = 0) => { let r = 0.3; for (let i = 0; i < 14; i++) { const q = f(MID[0] + d[0] * r, MID[1] + d[1] * r, MID[2] + d[2] * r); r -= q * 0.96; if (abs(q) < 4e-4) break; } return add(MID, d, r + lift); };      // the skin in a direction, seen from the middle
-  // the face from the front: how far out it is at x, y
   const NX = 24, NY = 34, S = 0.0105, Z = new Float32Array((NX + 1) * (NY + 1)); for (let j = 0; j <= NY; j++) { let z = 0.3; for (let i = 0; i <= NX; i++) { z = max(z + 0.02, 0.1); for (let q = 0; q < 16; q++) { const d = f(i * S, 0.01 + j * S * 1.3, z); z -= d * 0.92; if (abs(d) < 4e-4 || z < -0.05) break; } Z[j * (NX + 1) + i] = max(z, -0.05); } }
   const deep = (x, y) => { const a = clamp(abs(x) / S, 0, NX - 0.001), b = clamp((y - 0.01) / S / 1.3, 0, NY - 0.001), i = a | 0, j = b | 0, u = a - i, v = b - j, q = j * (NX + 1) + i; return mix(mix(Z[q], Z[q + 1], u), mix(Z[q + NX + 1], Z[q + NX + 2], u), v); };
   const on = (x, y, lift = 0) => { const z = deep(x, y); if (!lift) return [x, y, z]; const e = 0.012, n = unit([(deep(x - e, y) - deep(x + e, y)) / (2 * e), (deep(x, y - e) - deep(x, y + e)) / (2 * e), 1]); return [x + n[0] * lift, y + n[1] * lift, z + n[2] * lift]; };
-  // the jaw drops when they laugh: jaw(p) is how far a point goes, onOpen the face with an open mouth
   const drop = 0.03, w = (y) => ramp(0.165, 0.055, y), jaw = (p) => [0, -drop * w(p[1]) * ramp(-0.08, 0.08, p[2]), 0], onOpen = (x, y, lift = 0) => { let q = y; for (let i = 0; i < 4; i++) q = y + drop * w(q); const p = on(x, q, lift); p[1] += y - q; return p; };
   return { P, f, hit, on, onOpen, jaw };
 })());
@@ -79,11 +65,9 @@ export function makeHead(stage, kit, who) {
   const { THREE } = stage, F = lump(who), { P, f, hit, on, onOpen, jaw } = F, root = new THREE.Group(), looks = {}, C = new THREE.Color(), tone = (h) => { C.set(h); return [C.r, C.g, C.b]; }, side = [-1, 1];
   const T = Object.fromEntries(['skin', 'deep', 'blush', 'lip', 'hair', 'shine', 'brow'].map((k) => [k, tone(P[k])])), WHITE = tone('#fffdf8'), BLACK = tone('#17171b'), GOLD = tone('#ffc552'), RED = tone('#d3202c'), roots = tone(P.root || P.hair), tips = tone(P.tip || P.hair);
   const material = () => kit.person('toy', { roughness: 1, metalness: 1, roughnessMap: palette(THREE), metalnessMap: palette(THREE) });
-  // things that hang swing: w is how loose a point is (0 fixed .. 1 the tip)
   const loose = (w) => ({ x: (p, u, v) => { const k = w(p, u, v); return [k * 0.13, -k * k * 0.02, 0]; }, z: (p, u, v) => { const k = w(p, u, v); return [0, -k * k * 0.02, k * 0.13]; }, flare: (p, u, v) => { const k = w(p, u, v), l = sqrt(p[0] * p[0] + p[2] * p[2]) || 1; return [(p[0] / l) * k * 0.1, k * 0.075, (p[2] / l) * k * 0.1]; } });
   const hang = loose((p) => pow(clamp((0.16 - p[1]) / 0.42), 1.4));
 
-  // ---- skin and ears. The neck comes with the body
   const COLS = [0, 3, 6, 9.5, 13.5, 18, 23, 28.5, 34, 40, 47, 55, 64, 75, 88, 102, 118, 136, 157, 180], ROWS = [-90, -74, -61, -51, -44, -38, -33, -28.5, -24, -19.5, -15, -11, -7, -3.5, 0, 4, 8.5, 14, 20.5, 28, 37, 48, 61, 76, 90];
   const around = [...COLS.slice(1, -1).reverse().map((d) => -d), ...COLS].map((d) => d * RAD);
   function skin(K, { shade = null, ears = true, skip = null, under = null } = {}) {                                // under: a hairline. Behind it the skin goes in a little, far behind it there is none
@@ -97,7 +81,6 @@ export function makeHead(stage, kit, who) {
     if (ears) for (const s of side) { const ear = curve([[0.02, -0.006], [0.5, -0.008], [0.72, 0.004], [0.9, 0.014], [1, 0.004], [0.93, -0.014], [0.6, -0.034]]); K.grid(12, 7, (u, v) => { const [r, d] = ear(v), a = u * TAU, h = cos(a) * r * (0.056 + 0.008 * cos(a)), w = sin(a) * r * 0.038; return [s * (P.skull + 0.008 + d + 0.012 * r * cos(a) - w * 0.75), 0.243 + h, -0.012 - w]; }, (u, v) => blend(v < 0.45 ? T.deep : T.skin, T.blush, v < 0.45 ? 0.35 : 0.18), { round: true, finish: 'skin', out: [s, 0, 0.4] }); }
   }
 
-  // ---- hair, combed: strands run from the hairline to one point (pole). edge: the hairline as [angle, height] pairs in degrees, from the front around her or his left side to the back
   const half = (E) => { const R = E.map(([a, b]) => dir(a * RAD, b * RAD)), L = E.slice(1, -1).reverse().map(([a, b]) => dir(-a * RAD, b * RAD)); return curve([...R, ...L], true); };
   function combed(K, edge, pole, { n = 14, cols = 56, rows = 9, thick = 0.022, groove = 0.4, lift = () => 0, paint, twist = 0, bumps = 0, to = 1, skip = null }) {
     const E = half(edge), g = (u, v) => pow(abs(sin(PI * (n * u + twist * v))), 0.6);
@@ -108,7 +91,6 @@ export function makeHead(stage, kit, who) {
   const short = (K, { cap = false, grey = 0.5 } = {}) => combed(K, HAIRLINE, dir(PI, 38 * RAD), { n: 17, cols: 68, rows: cap ? 6 : 10, to: cap ? 0.86 : 1, thick: cap ? 0.013 : 0.024, groove: 0.42, twist: 0.35, lift: (d, v) => (cap ? -0.003 : 0.034 * bell(atan2(d[0], d[2]), 0.62) * bell(v - 0.19, 0.16) - 0.011 * ramp(0.7, 0.95, abs(d[0]))), skip: cap ? (p) => p[1] > 0.45 : null,
     paint: (u, v, g, p) => { const a = abs(p[0]), k = 0.55 + 0.45 * g, s = ramp(0.15, 0.21, a) * ramp(0.46, 0.32, p[1]); let c = blend(dim(T.hair, k), tone('#a49c95'), grey * 0.24 * pow(abs(sin(u * 61 + v * 5)), 6) * g); c = blend(c, T.shine, (0.75 * bell(v - 0.24, 0.15) * ramp(0.38, 0.5, p[1]) + 0.18) * g); return blend(c, tone('#a49c95'), grey * s * (0.45 + 0.55 * g)); } });
 
-  // long hair with a parting: strands go from the parting over the head to its widest place and fall. Left and right are two nets, and a thick lock hangs in front of each shoulder
   function mane(K, { part = 0, len = -0.27, open: wide = [62, 62], thick = 0.04, fall = [1, 1], locks = [1, 1], paint, hat = false }) {
     for (const s of side) {
       const N = 27, V = 16, col = [], strands = 4.5, g = (u) => pow(abs(sin(PI * strands * clamp(u))), 0.6), L = len * (s < 0 ? fall[0] : fall[1]), big = locks[s < 0 ? 0 : 1], open = wide[s < 0 ? 0 : 1], rise = (d, a, q) => unit([d[0] + s * 0.05 * sin(PI * a) * (1 - q) ** 3, d[1] + 0.3 * sin(PI * pow(a, 0.8)) * (1 - q) ** 3, d[2]]);
@@ -125,7 +107,6 @@ export function makeHead(stage, kit, who) {
     K.grid(14, 4, (u, v) => { const a = mix(-136, 136, u) * RAD + PI, y = mix(0.2, len * 0.9, v); return [sin(a) * 0.226, y, cos(a) * 0.222 - 0.004]; }, (u, v) => dim(blend(roots, T.hair, 0.5), mix(0.36, 0.55, v)), { finish: 'hair', moves: hang, out: [0, 0, 1] });      // the dark inside
   }
 
-  // ---- hats. A cap: crown, brim, button. turn: PI is worn backwards
   const TOP = 0.612, rimAt = (a, back) => (back ? 0.362 + 0.03 * cos(a) + 0.034 * bell(a, 0.5) : 0.375 + 0.042 * cos(a) + 0.01 * bell(a, 0.7)), crown = (a, e, back = false) => { const q = atan2(sin(a), cos(a)), fr = back ? 0 : bell(q, 0.85), r = pow(max(0, cos(e)), 0.72 - 0.17 * fr) * (1 - 0.012 * (1 - pow(abs(sin(q * 3)), 0.25)) * (1 - e / 1.6)), y = rimAt(q, back), h = pow(sin(e), 0.92); return [sin(q) * r * 0.23, mix(y, TOP - (back ? 0.016 : 0), h), cos(q) * r * (0.25 + 0.006 * fr) - 0.012]; };
   const front = (x, y, lift = 0, back = false) => { const a = x / 0.232, r = rimAt(a, back), e = asin(pow(clamp((y - r) / (TOP - r)), 1 / 0.92)), p = crown(a, e, back), n = unit([p[0], (p[1] - 0.36) * 0.35, p[2] + 0.012]); return add(p, n, lift); };                   // a point on the cap, x to the side, y up
   function cap(K, { felt, brim = felt, under = dim(brim, 0.6), back = false, stitch = null, long = 0.15 }) {
@@ -133,7 +114,7 @@ export function makeHead(stage, kit, who) {
     K.ball([0, TOP - (back ? 0.014 : -0.002), -0.012], [0.017, 0.01, 0.017], felt, { finish: 'cloth' }, 8, 4);
     const m = back ? -1 : 1, lid = (x, q) => { const a = x * 1.12 + (back ? PI : 0), p = crown(a, 0.03, back), out = long * pow(max(0, 1 - x * x), 0.5); return [p[0] * (0.985 + 0.12 * q * (1 - x * x)), p[1] + 0.004 - ((back ? 0.45 : 0.27) + 0.7 * x * x) * q * out, p[2] + m * (q * out - 0.006)]; };
     K.grid(18, 8, (u, v) => { const x = u * 2 - 1, j = Math.round(v * 8), q = [0, 0.4, 0.8, 0.97, 1, 0.97, 0.8, 0.4, 0][j], p = lid(x, q); p[1] += [0.007, 0.009, 0.008, 0.005, -0.001, -0.007, -0.01, -0.01, -0.01][j] * sqrt(1 - pow(x, 8) * 0.96); return p; }, (u, v) => (v < 0.6 ? dim(brim, mix(0.82, 1.04, ramp(0, 0.35, v))) : under), { finish: 'cloth' });
-    if (stitch) K.limb(4, 22, (v) => { const p = lid(v * 2 - 1, 0.9); p[1] += 0.009; return p; }, [0, 1, 0], () => [0.003, 0.003], () => stitch, { finish: 'cloth' });
+    if (stitch) K.limb(4, 22, (v) => { const p = lid((v * 2 - 1) * 0.8, 0.9); p[1] += 0.007; return p; }, [0, 1, 0], () => [0.003, 0.003], () => stitch, { finish: 'cloth' });
   }
   function santa(K, s) {                                                      // s: the side its tip falls to
     const way = curve([[0, 0.41, -0.012], [0, 0.488, -0.018], [s * 0.022, 0.57, -0.026], [s * 0.1, 0.632, -0.02], [s * 0.2, 0.615, 0.005], [s * 0.272, 0.54, 0.035], [s * 0.3, 0.45, 0.055]]), wide = curve([[0.25], [0.236], [0.188], [0.128], [0.086], [0.055], [0.03]]), tip = loose((p, u, v) => pow(clamp((v - 0.5) / 0.5), 1.5) * 0.7), end = way(1);
@@ -143,7 +124,6 @@ export function makeHead(stage, kit, who) {
     K.grid(46, 9, (u, v) => { const a = u * TAU, b = v * TAU, c = ring(u), r = puff(a, b), n = [sin(a), 0, cos(a)]; return [c[0] + n[0] * cos(b) * 0.03 * r, c[1] + sin(b) * 0.041 * r, c[2] + n[2] * cos(b) * 0.03 * r]; }, (u, v) => dim(WHITE, 0.9 + 0.1 * sin(v * TAU)), { round: true, loop: true, finish: 'fur' });
   }
 
-  // ---- glasses. A lens is a shape around its middle; all of it bends around the head
   const bent = (x, y, lift, z = 0.258, R = 0.33) => { const a = x / R; return [sin(a) * (R + lift), y, cos(a) * (R + lift) - R + z]; };
   const SHAPE = {
     square: (a) => { const c = cos(a), s = sin(a), y = 0.069 * sign(s) * pow(abs(s), 0.42); return [sign(c) * pow(abs(c), 0.42) * (0.086 + 0.09 * y), y]; },
@@ -151,7 +131,6 @@ export function makeHead(stage, kit, who) {
     big: (a) => { const c = cos(a), s = sin(a), y = (s > 0 ? 0.062 : 0.083) * sign(s) * pow(abs(s), s > 0 ? 0.55 : 0.92); return [sign(c) * pow(abs(c), 0.7) * (0.094 + 0.13 * y) + (s < 0 ? -0.012 * s * s : 0), y]; },
     heart: (() => { const Q = [], bz = (a, b, c, d, t) => { const m = 1 - t; return [0, 1].map((k) => m * m * m * a[k] + 3 * m * m * t * b[k] + 3 * m * t * t * c[k] + t * t * t * d[k]); }, B = [[[1, 0.28], [1.02, 0.98], [0.22, 1.12], [0, 0.46]], [[0, 0.46], [-0.22, 1.12], [-1.02, 0.98], [-1, 0.28]], [[-1, 0.28], [-0.98, -0.26], [-0.36, -0.6], [0, -1]], [[0, -1], [0.36, -0.6], [0.98, -0.26], [1, 0.28]]]; for (const b of B) for (let i = 0; i < 10; i++) Q.push(bz(...b, i / 10)); return (a) => { const i = Math.round((((a / TAU) % 1) + 1) % 1 * 40) % 40, q = Q[i]; return [q[0] * 0.114, q[1] * 0.108]; }; })(),
   };
-  // lens(t, x): its colour from bottom (0) to top (1), x from the nose (-1) to the ear (1)
   function glasses(K, { shape, mid = [0.107, 0.263], frame = null, thick = 0.008, lens, glint = 0.5, finish = 'gloss', bar = null, bridge = 0.285, arm = frame, armY = 0.29, n = 32, z = 0.258, mottle = null }) {
     const E = SHAPE[shape], paint = mottle || (() => frame);
     for (const s of side) {
@@ -166,7 +145,6 @@ export function makeHead(stage, kit, who) {
     if (bar) { const t = curve([bent(-bar[0], bar[1] - 0.004, 0.001, z), bent(-bar[0] * 0.5, bar[1], 0.002, z), bent(0, bar[1], 0.003, z), bent(bar[0] * 0.5, bar[1], 0.002, z), bent(bar[0], bar[1] - 0.004, 0.001, z)]); K.limb(6, 10, t, [0, 0, 1], () => [bar[2], thick * 0.8], (u, v, p) => paint(p), { finish }); }
   }
 
-  // ---- eyes, brows, mouth (and James's beard around it): a mesh of its own, because it moves
   function face(K, { eyes = true, brows = true, lip = T.lip }) {
     const E = P.eyes, S = P.smile, dark = tone(P.eye[0]), iris = tone(P.eye[1]);
     for (const s of side) {
@@ -179,7 +157,6 @@ export function makeHead(stage, kit, who) {
       }
       if (brows) { const b = curve(P.brows.p); K.limb(6, 9, (v) => { const [x, y] = b(v); return on(s * x, y, 0.003); }, [0, 0, 1], (v) => { const r = P.brows.r * pow(sin(PI * clamp(0.16 + v * 0.8)), 0.55) * mix(1.1, 0.8, v); return [r, min(r, 0.008)]; }, () => T.brow, { finish: 'hair', moves: { mouth: () => [0, 0.009, 0.001] } }); }
     }
-    // the mouth in its two shapes, k 0: calm, 1: laughing
     const M = [0, 1].map((k) => { const w = S.w[k], y = S.y + k * 0.002, q = (x) => max(0, 1 - (x / w) ** 2); return { w, y, up: (x) => y - S.up[k] * q(x), low: (x) => y - S.low[k] * pow(q(x), 0.56), at: k ? onOpen : on }; });
     const two = (nu, nv, g, look, more) => K.grid(nu, nv, (u, v) => g(M[0], u, v, 0), look, { ...more, moves: { mouth: (p, u, v) => sub(g(M[1], u, v, 1), p) } });
     const xs = (m, u) => -m.w * cos(u * PI);
@@ -194,20 +171,17 @@ export function makeHead(stage, kit, who) {
       two(44, 5, (m, u, v, k) => { const a = u * TAU, c = cos(a), sn = sin(a), q = ring(m, u, sn < -0.2 ? 0.01 + 0.012 * bell(abs(c) - 0.45, 0.22) : 0.007), X = 0.112 * sign(c) * pow(abs(c), 0.72), Y = sn >= 0 ? mix(0.14, top(abs(X)) + k * 0.003, pow(sn, 0.6)) : mix(0.14, 0.022 - k * 0.026, pow(-sn, 0.72)), t = 0.0175 * pow(sin(PI * mix(0.1, 0.98, v)), 0.6) - 0.001; return m.at(mix(q[0], X, v), mix(q[1], Y, v), t); }, (u, v) => { const l = 0.5 + 0.5 * sin(u * TAU * 11 + v * 2); return blend(dim(T.hair, 0.85), T.shine, 0.16 + 0.2 * l * sin(PI * v)); }, { round: true, finish: 'hair', out: [0, 0, 1] });
     }
   }
-  // James's beard along the jaw, up to the ears
   function strap(K) {
     const up = line([[0, -40], [35, -37], [58, -27], [76, -9], [86, 12], [98, 24]]), dn = line([[0, -66], [35, -64], [58, -52], [76, -36], [86, -16], [98, 0]]);
     K.grid(34, 5, (u, v) => { const a = mix(-96, 96, u), A = abs(a); return hit(dir(a * RAD, mix(up(A), dn(A), v) * RAD), 0.0125 * pow(sin(PI * mix(0.04, 0.96, v)), 0.55) * ramp(97, 84, A) - 0.001); }, (u, v) => { const l = 0.5 + 0.5 * sin(u * 90); return blend(blend(dim(T.hair, 0.95), T.shine, 0.14 + 0.16 * l), T.skin, 0.3 * ramp(0.3, 0, v)); }, { finish: 'hair', moves: { jaw } });
   }
   const stud = (K, color = tone('#ffffff')) => { for (const s of side) K.ball([s * (P.skull + 0.012), 0.183, -0.006], 0.0115, color, { finish: 'chrome', moves: loose(() => 0.05) }, 7, 5); };
-  // a braid: plump strands, left and right in turn, around a core
   function braid(K, way, r, n, color, nu = 9, nv = 6) {
     K.limb(nu > 6 ? 7 : 5, nu > 6 ? 10 : 7, way, [0, 0, 1], (v) => { const k = r * mix(1, 0.72, v) * ramp(1.01, 0.93, v); return [k * 0.62, k * 0.5]; }, (u, v) => dim(color(v, 0.5), 0.6), { finish: 'hair', moves: hang });
     for (let i = 0; i < n; i++) { const v = (i + 0.4) / n, p = way(v), D = unit(sub(way(min(1, v + 0.02)), way(max(0, v - 0.02)))), S = unit(cross(D, [0, 0, 1])), O = cross(S, D), s = i % 2 ? 1 : -1, R = r * mix(1, 0.72, v), A = unit(add(D, S, -s * 0.62)), c = add(add(p, S, s * R * 0.4), O, R * 0.12), B = unit(cross(A, O));
       K.grid(nu, nv, (a, b) => { const t = b * PI, k = sin(t) ** 0.8, x = k * cos(a * TAU) * R * 0.66, z = k * sin(a * TAU) * R * 0.8, y = cos(t) * R * 1.42; return [0, 1, 2].map((q) => c[q] + A[q] * y + B[q] * x + O[q] * z); }, (a, b) => color(v, b), { round: true, finish: 'hair', moves: hang }); }
   }
 
-  // ====================================================================================== the looks
   const straight = (red = 0) => (q, v, g, p, s) => { const y = p[1], k = 0.5 + 0.5 * g, hi = bell(y - 0.4 + 0.1 * q, 0.05) * 0.75 + 0.35 * bell(y - 0.02, 0.09); let c = blend(roots, T.hair, ramp(0.5, 0.3, y)); c = blend(c, tips, ramp(0.2, -0.2, y)); c = blend(dim(c, k), T.shine, hi * g * (0.75 - 0.45 * q)); return red ? blend(c, dim(tone('#e02a4a'), 0.7 + 0.3 * g), red * ramp(-0.05, -0.24, y) * (0.6 + 0.4 * sin(q * 23 + s))) : c; };
   const underCap = (p) => mix(1, 0.72, ramp(0.33, 0.4, p[1])), underHair = (p) => mix(1, 0.7, ramp(0.18, 0.225, abs(p[0]))) * mix(1, 0.75, ramp(0.36, 0.44, p[1]));
   const DRESS = {
@@ -262,7 +236,6 @@ export function makeHead(stage, kit, who) {
     for (const s of side) L.limb(6, 6, curve([set(s * W, 0.02, 0), [s * 0.236, 0.292, 0.04], [s * 0.246, 0.285, -0.02], [s * 0.24, 0.262, -0.06]]), [0, 1, 0], (v) => [0.006, mix(0.014, 0.008, v)], () => black, { finish: 'gloss' });
   }
 
-  // ====================================================================================== wearing, moving
   const SWING = ['x', 'z', 'flare', 'jaw'], FACE = ['mouth', 'blink', 'gx', 'gy'], state = { x: 0, z: 0, flare: 0, jaw: 0, mouth: 0, blink: 0, gx: 0, gy: 0 }, hidden = { beach: 1, street: who === 'justin' || who === 'cece' ? 0 : 1 }; let on1 = null;
   const show = () => { if (on1) for (const m of on1.children) m.userData.order.forEach((k, i) => { m.morphTargetInfluences[i] = state[k]; }); };
   function build(look) {

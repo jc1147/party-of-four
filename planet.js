@@ -1,6 +1,3 @@
-// The little planet. The trip is one long line around it: s is how far along you are, and it is wound around the ball like a thread.
-// Nothing here turns by hand: planet.focus says which s is on top, everything else follows. What is behind the edge is not drawn.
-//   planet.add(object, s, z, h)      stands at s, z in front (+) or behind (-) of the line, h above the ground. Its own y axis points away from the planet
 import { R } from './stage.js';
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const GROUND = { festival: 0, sea: 1, sand: 2, plaza: 3, gray: 4, plan: 5 };
@@ -38,7 +35,7 @@ export function makePlanet(stage) {
           vec3 c = vec3(0.0), e = vec3(0.0); float w = 0.0, ro = 0.0; for (int i = 0; i < ${N - 1}; i++) { bool hard = uKind[i] > 3.5 || uKind[i + 1] > 3.5; float a = smoothstep(uEdge[i] - 0.06, uEdge[i] + 0.06, s + wob), b = 1.0 - smoothstep(uEdge[i + 1] - 0.06, uEdge[i + 1] + 0.06, s + wob); float k = a * b; if (k > 0.001) { vec3 g = ground(int(uKind[i] + 0.5), q); 
               if (int(uKind[i] + 0.5) == 1) { float d = min(s + wob - uEdge[i], uEdge[i + 1] - s - wob), f = smoothstep(0.75 + 0.18 * sin(uTime * 1.3 + q.y * 1.5), 0.0, d); g = mix(g, vec3(0.45, 0.92, 0.85), f * 0.6); g = mix(g, vec3(1.0), smoothstep(0.10, 0.0, abs(d - 0.24 - 0.12 * sin(uTime * 1.3 + q.y * 1.5)))); }
               c += g * k; e += gGlow * k; ro += gRough * k; w += k; } }
-          for (int i = 0; i < 8; i++) if (uBloom[i].z > 0.0) { float d = length(q - uBloom[i].xy), rr = uBloom[i].z * (0.86 + 0.28 * n1(q * 2.6 + uBloom[i].xy)), k = smoothstep(rr, rr - 0.12, d); if (k > 0.0) { vec3 v = lively(q); c = mix(c / max(w, 0.001), v, k) * w; e = mix(e, vec3(0.0), k); ro = mix(ro, 0.85 * w, k); } }
+          for (int i = 0; i < 8; i++) if (uBloom[i].z > 0.0) { float d = length(q - uBloom[i].xy); if (d > uBloom[i].z * 1.15) continue; float rr = uBloom[i].z * (0.86 + 0.28 * n1(q * 2.6 + uBloom[i].xy)), k = smoothstep(rr, rr - 0.12, d); if (k > 0.0) { vec3 v = lively(q); c = mix(c / max(w, 0.001), v, k) * w; e = mix(e, vec3(0.0), k); ro = mix(ro, 0.85 * w, k); } }
           w = max(w, 0.001); diffuseColor.rgb = c / w; gGlow = e / w; gRough = ro / w; }`)
       .replace('float roughnessFactor = roughness;', 'float roughnessFactor = gRough;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
@@ -48,14 +45,11 @@ export function makePlanet(stage) {
 
   const planet = {
     root, ball, items, U, focus: 0, reach: 1.45,                             // reach: how far around the ball things are drawn, in radians from the top
-    // zones: [{ from, kind }], sorted. A zone ends where the next one begins; the last entry needs an end
     zones(list, end = 1e5) { for (let i = 0; i < N; i++) { U.edges.value[i] = i < list.length ? list[i].from : i === list.length ? end : 1e6; U.kinds.value[i] = i < list.length ? GROUND[list[i].kind] ?? 0 : 0; } },
     add(object, s, z = 0, h = 0, more = {}) { const it = { object, s, z, h, on: true, turn: 0, ...more }; items.push(it); root.add(object); planet.put(it); return it; },
     remove(it) { const i = items.indexOf(it); if (i >= 0) items.splice(i, 1); root.remove(it.object); },
-    // where a point of the trip is right now
     where(s, z = 0, h = 0, out = new THREE.Vector3()) { const a = (s - planet.focus) / R, r = Math.sqrt(R * R - z * z) + h; return out.set(Math.sin(a) * r, Math.cos(a) * r - R, z); },
     put(it) { const a = (it.s - planet.focus) / R; it.object.visible = it.on && Math.abs(a) < planet.reach; if (!it.object.visible) return; planet.where(it.s, it.z, it.h, it.object.position); it.object.rotation.z = -a + it.turn; },
-    // colour comes into the drawing: a spot of real, living ground (i 0..7) at s, z with radius r
     bloom(i, s, z, r) { U.bloom.value[i].set(s, z, r, 0); },
     update(dt, t) { U.focus.value = planet.focus; U.time.value = t; U.haze.value.copy(stage.sky.low.value); stage.sky.pan.value = planet.focus * 0.012; for (const it of items) if (!it.hold) planet.put(it); },
   };

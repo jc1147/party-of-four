@@ -1,13 +1,9 @@
-// The toy box: shapes, paint and finishes that every part of the card shares, so all of it looks like it came out of one box.
-//   const g = kit.join([kit.piece(kit.rbox(1, 0.4, 1, 0.08), '#ff5fa8', [0, 0.2, 0]), kit.piece(kit.ball(0.2), '#fff', [0, 0.6, 0])]);
-//   const mesh = kit.solid(g, 'toy');                many painted pieces, one mesh, one draw call
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), TAU = Math.PI * 2;
 export const dice = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 export function makeKit(stage) {
   const { THREE } = stage, V = new THREE.Vector3(), C = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 
-  // ---- shapes. All of them stand around (0, 0, 0)
   const rbox = (w, h, d, r = 0.06, k = 2) => {                               // a box with round edges
     r = Math.min(r, w / 2, h / 2, d / 2); const n = 2 * k + 1, half = 0.5 / n, g = new THREE.BoxGeometry(1, 1, 1, n, n, n), p = g.attributes.position, q = g.attributes.normal, b = [w / 2 - r, h / 2 - r, d / 2 - r];
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), sx = Math.sign(x), sy = Math.sign(y), sz = Math.sign(z); V.set(x - sx * half, y - sy * half, z - sz * half).normalize(); p.setXYZ(i, b[0] * sx + V.x * r, b[1] * sy + V.y * r, b[2] * sz + V.z * r); q.setXYZ(i, V.x, V.y, V.z); }
@@ -23,7 +19,6 @@ export function makeKit(stage) {
   const star = (n = 5, r = 0.5, q = 0.24, depth = 0.1, bevel = 0.03) => cut((s) => { for (let i = 0; i <= n * 2; i++) { const a = (i / (n * 2)) * TAU + Math.PI / 2, k = i % 2 ? q : r; i ? s.lineTo(Math.cos(a) * k, Math.sin(a) * k) : s.moveTo(Math.cos(a) * k, Math.sin(a) * k); } }, depth, bevel);
   const heart = (r = 0.5, depth = 0.1, bevel = 0.03) => cut((s) => { const k = r; s.moveTo(0, -0.92 * k); s.bezierCurveTo(-0.5 * k, -0.45 * k, -1.02 * k, -0.05 * k, -1.0 * k, 0.4 * k); s.bezierCurveTo(-0.98 * k, 0.86 * k, -0.3 * k, 1.06 * k, 0, 0.52 * k); s.bezierCurveTo(0.3 * k, 1.06 * k, 0.98 * k, 0.86 * k, 1.0 * k, 0.4 * k); s.bezierCurveTo(1.02 * k, -0.05 * k, 0.5 * k, -0.45 * k, 0, -0.92 * k); }, depth, bevel, 14);
 
-  // ---- put a shape somewhere, bend it, paint it, melt many into one
   const at = (g, p = [0, 0, 0], r = [0, 0, 0], s = 1) => { M.compose(V.set(...p), Q.setFromEuler(E.set(...r)), new THREE.Vector3(...(Array.isArray(s) ? s : [s, s, s]))); return g.applyMatrix4(M); };
   const bend = (g, f) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = f(p.getX(i), p.getY(i), p.getZ(i)); p.setXYZ(i, q[0], q[1], q[2]); } g.computeVertexNormals(); return g; };      // f(x, y, z) gives the new place of a point
   const paint = (g, c) => {                                                  // c: a colour, or f(x, y, z, nx, ny, nz) that gives a colour, or [colour, brightness]
@@ -39,24 +34,20 @@ export function makeKit(stage) {
     const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.BufferAttribute(N, 3)); o.setAttribute('color', new THREE.BufferAttribute(K, 3)); o.setAttribute('uv', new THREE.BufferAttribute(U, 2)); o.setIndex(new THREE.BufferAttribute(I, 1)); return o;
   };
 
-  // ---- finishes. All take the paint from the points, all get the light edge of the place they are in
   const LOOK = { toy: { roughness: 0.5 }, matte: { roughness: 0.92 }, cloth: { roughness: 1 }, gloss: { roughness: 0.16 }, metal: { roughness: 0.26, metalness: 1, envMapIntensity: 1.9 }, mirror: { roughness: 0.06, metalness: 1, envMapIntensity: 2.4 } };
   const edge = (m, k = 1, more = null) => { m.onBeforeCompile = (s) => { s.uniforms.rimLight = stage.rim; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 rimLight;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ float e = 1.0 - saturate(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += rimLight * ${k.toFixed(3)} * (diffuseColor.rgb * 0.7 + 0.12) * e * e * e * (0.45 + 0.55 * normal.y); }`); more?.(s); }; m.customProgramCacheKey = () => 'edge' + k + (more ? more.toString() : ''); return m; };
   const kept = {}, finish = (name = 'toy', more = {}) => { const id = name + JSON.stringify(more); return (kept[id] ??= edge(new THREE.MeshStandardMaterial({ vertexColors: true, ...(LOOK[name] || LOOK.toy), ...more }))); };
-  // the four themselves: the same finishes, but kit.gray.value = 1 turns them into grey checkerboard, like everything in an unfinished level
   const gray = { value: 0 }, checker = (s) => { s.uniforms.uGray = gray; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform float uGray;').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 g = floor(vAt * 9.0 + 0.01); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(mix(0.34, 0.52, mod(g.x + g.y + g.z, 2.0))), uGray); }'); };
   const person = (name = 'toy', more = {}) => { const id = 'person' + name + JSON.stringify(more, (k, v) => v?.isTexture ? v.uuid : v); return (kept[id] ??= edge(new THREE.MeshStandardMaterial({ vertexColors: true, ...(LOOK[name] || LOOK.toy), ...more }), 1, checker)); };
   const solid = (g, look = 'toy', { cast = true, take = true } = {}) => { const m = new THREE.Mesh(Array.isArray(g) ? join(g) : g, typeof look === 'string' ? finish(look) : look); m.castShadow = cast; m.receiveShadow = take; return m; };
   const lit = (color = '#ffffff', k = 1, more = {}) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), ...more });           // shines by itself: neon, bulbs, screens. k over 1 burns toward white
   const lights = (g, k = 1) => { const m = new THREE.Mesh(Array.isArray(g) ? join(g) : g, new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(k, k, k) })); return m; };      // painted pieces that shine by themselves
 
-  // ---- pictures painted here
   const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
   const texture = (c, { srgb = true, repeat = null } = {}) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); } t.anisotropy = 4; return t; };
   const dot = texture(canvas(64, 64, (g) => { const s = g.createRadialGradient(32, 32, 0, 32, 32, 32); s.addColorStop(0, '#fff'); s.addColorStop(0.2, 'rgba(255,255,255,.62)'); s.addColorStop(0.5, 'rgba(255,255,255,.16)'); s.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = s; g.fillRect(0, 0, 64, 64); }));
   const glow = (color = '#ffffff', size = 1, k = 1) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot, color: new THREE.Color(color).multiplyScalar(k), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(size); return s; };     // a soft shine around a light
 
-  // ---- bits that fly: kit.burst('ball' | 'flat' | 'spark', [x, y, z], { n, colors, speed, up, size, life, fall, wide })
   const root = new THREE.Group(), flying = [], O = new THREE.Object3D(), roll = dice(7), pools = {};
   const pool = (kind, geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; m.castShadow = false; m.setColorAt(0, C.set('#fff')); root.add(m); return (pools[kind] = { m, n, live: [] }); };
   pool('ball', new THREE.IcosahedronGeometry(0.5, 1), new THREE.MeshStandardMaterial({ roughness: 0.7 }), 160); pool('flat', new THREE.PlaneGeometry(1, 0.6), new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }), 260); pool('spark', new THREE.IcosahedronGeometry(0.5, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), 260);

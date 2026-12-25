@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#0a0430">
 <link rel="icon" type="image/png" href="icon.png"><link rel="apple-touch-icon" href="touch.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link id="type" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&family=Figtree:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;800&display=swap">
+<link id="type" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&family=Figtree:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;800&display=swap" media="print" onload="this.media='all'">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin>
 <style>
 :root { --ink: #1c0b4a; --paper: #fff5e2; --pink: #ff4f8e; --sun: #ffc93c; --sea: #14b8c4; --grape: #8b4df0; --leaf: #2fb872; --big: 'Titan One', 'Arial Rounded MT Bold', 'Arial Black', sans-serif; --say: Figtree, system-ui, -apple-system, 'Segoe UI', sans-serif; --dev: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace; --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); }
@@ -22,12 +22,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .fat { font-family: var(--big); font-weight: 400; letter-spacing: .01em; -webkit-text-stroke: .28em var(--ink); paint-order: stroke fill; stroke-linejoin: round; }
 
 /* the black before the first picture */
-#dark { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 70%, #2a0f63, #0a0430 70%); display: grid; place-items: center; z-index: 9; transition: opacity .7s; } #dark.gone { opacity: 0; pointer-events: none; }
+#dark { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 70%, #2a0f63, #0a0430 70%); display: grid; place-items: center; z-index: 9; transition: opacity .7s; } #dark.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s, visibility 0s .7s; }
+#slow { position: absolute; left: 0; right: 0; bottom: calc(var(--b) + 9vh); margin: 0 auto; width: max-content; max-width: 92vw; padding: 15px 20px; border-radius: 16px; background: rgba(255, 255, 255, .13); font-weight: 700; font-size: 16px; animation: rise .6s both; }
 #dark i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); display: inline-block; margin: 0 5px; animation: jump .9s infinite cubic-bezier(.3, 0, .4, 1); animation-delay: calc(var(--i) * .11s); } @keyframes jump { 0%, 60%, 100% { transform: none } 30% { transform: translateY(-20px) scale(.94, 1.1) } }
 
 /* who are you */
 #who { bottom: calc(var(--b) + max(3.2vh, 16px)); padding: 0 12px; } #who p { font-size: clamp(20px, 6.2vw, 30px); line-height: 1.1; margin-bottom: 12px; } #who div { display: flex; gap: 8px; justify-content: center; pointer-events: auto; max-width: 520px; margin: 0 auto; }
-#who button { flex: 1 1 0; min-width: 0; height: 52px; border-radius: 16px; background: var(--c); color: var(--k, #fff); font-family: var(--big); font-size: clamp(14px, 4.05vw, 20px); box-shadow: 0 5px 0 rgba(0, 0, 0, .32), inset 0 2px 0 rgba(255, 255, 255, .45); transition: transform .12s, box-shadow .12s; } #who button:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, .32), inset 0 2px 0 rgba(255, 255, 255, .45); }
+#who button { flex: 1 1 0; min-width: 0; height: 52px; border-radius: 16px; background: var(--c); color: var(--k, #fff); font-family: var(--big); font-size: clamp(13px, 3.75vw, 20px); box-shadow: 0 5px 0 rgba(0, 0, 0, .32), inset 0 2px 0 rgba(255, 255, 255, .45); transition: transform .12s, box-shadow .12s; } #who button:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0, 0, 0, .32), inset 0 2px 0 rgba(255, 255, 255, .45); }
 #who small { display: block; margin-top: 8px; font-size: 14px; font-weight: 700; text-shadow: 0 1px 6px #0a0430; pointer-events: auto; } #who #just { flex: none; height: 40px; width: auto; padding: 0 6px; background: none; box-shadow: none; font: 700 14px/1 var(--say); text-decoration: underline; text-underline-offset: 3px; color: #fff; }
 #for { top: calc(var(--t) + max(2.6vh, 14px)); font-size: clamp(15px, 4.2vw, 20px); font-weight: 700; opacity: .95; text-shadow: 0 1px 8px rgba(10, 4, 48, .8); }
 
@@ -45,11 +46,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 #join { top: calc(var(--t) + 9vh); display: grid; gap: 8px; justify-items: center; } #join p { font-family: var(--big); font-size: clamp(17px, 4.9vw, 22px); line-height: 1; background: var(--c); color: var(--k, #fff); padding: 12px 20px 12px 13px; border-radius: 14px; box-shadow: 0 4px 0 rgba(0, 0, 0, .3); animation: slide .5s both cubic-bezier(.2, 1.3, .4, 1); display: flex; align-items: center; gap: 10px; } #join p i { font-style: normal; background: rgba(255, 255, 255, .92); color: var(--ink); border-radius: 8px; padding: 6px 8px; font-size: .82em; } @keyframes slide { from { transform: translateX(-60vw) } }
 
 /* corners */
-#mem, #snd { position: fixed; top: calc(var(--t) + 12px); height: 44px; border-radius: 14px; background: rgba(28, 11, 74, .62); display: flex; align-items: center; justify-content: center; gap: 8px; z-index: 4; transition: opacity .4s; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); } #mem { left: 12px; padding: 0 13px 0 10px; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; pointer-events: none; } #snd { right: 12px; width: 44px; } #mem svg, #snd svg { width: 24px; height: 24px; } #mem.bump { animation: bump .5s; } @keyframes bump { 30% { transform: scale(1.25) rotate(-4deg) } }
+#mem, #snd { position: fixed; top: calc(var(--t) + 12px); height: 44px; border-radius: 14px; background: rgba(28, 11, 74, .62); display: flex; align-items: center; justify-content: center; gap: 8px; z-index: 4; transition: opacity .4s; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); } #mem { left: 12px; padding: 0 13px 0 10px; font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; pointer-events: none; } #snd { right: 12px; width: 44px; } #snd { z-index: 9; } #snd.dim { opacity: 0; pointer-events: none; } #mem svg, #snd svg { width: 24px; height: 24px; }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; pointer-events: none; background: #26282c; color: #cfd4da; font: 600 clamp(10px, 3.15vw, 13px)/1.5 var(--dev); padding: 6px 12px calc(7px + var(--b)); display: flex; flex-wrap: wrap; justify-content: center; column-gap: 2em; white-space: pre; } #bar b { font-weight: 800; color: #fff; } .debug #hint { bottom: calc(var(--b) + 56px); } #mem.bump { animation: bump .5s; } @keyframes bump { 30% { transform: scale(1.25) rotate(-4deg) } }
 
 /* photo mode */
 .blade { position: fixed; left: 0; right: 0; height: 51%; background: #0a0430; z-index: 5; pointer-events: none; transition: transform .17s cubic-bezier(.6, 0, .4, 1); } .blade.a { top: 0; transform: translateY(-101%); } .blade.b { bottom: 0; transform: translateY(101%); } .shut .blade { transform: none; }
-#finder { position: fixed; inset: 0; pointer-events: none; z-index: 3; } #frame { position: absolute; box-shadow: 0 0 0 200vmax rgba(8, 4, 30, .56); border-radius: 10px; } #frame i { position: absolute; width: 34px; height: 34px; border: 4px solid #fff; } #frame i:nth-child(1) { left: -2px; top: -2px; border-width: 4px 0 0 4px; border-top-left-radius: 12px; } #frame i:nth-child(2) { right: -2px; top: -2px; border-width: 4px 4px 0 0; border-top-right-radius: 12px; } #frame i:nth-child(3) { left: -2px; bottom: -2px; border-width: 0 0 4px 4px; border-bottom-left-radius: 12px; } #frame i:nth-child(4) { right: -2px; bottom: -2px; border-width: 0 4px 4px 0; border-bottom-right-radius: 12px; }
+#finder { position: fixed; inset: 0; pointer-events: none; z-index: 3; } #frame { position: absolute; box-shadow: 0 0 0 200vmax rgba(8, 4, 30, .84); border-radius: 10px; } #frame i { position: absolute; width: 34px; height: 34px; border: 4px solid #fff; } #frame i:nth-child(1) { left: -2px; top: -2px; border-width: 4px 0 0 4px; border-top-left-radius: 12px; } #frame i:nth-child(2) { right: -2px; top: -2px; border-width: 4px 4px 0 0; border-top-right-radius: 12px; } #frame i:nth-child(3) { left: -2px; bottom: -2px; border-width: 0 0 4px 4px; border-bottom-left-radius: 12px; } #frame i:nth-child(4) { right: -2px; bottom: -2px; border-width: 0 4px 4px 0; border-bottom-right-radius: 12px; }
 #frame b { position: absolute; left: 50%; bottom: calc(100% + 16px); transform: translateX(-50%); font: 400 clamp(20px, 5.6vw, 28px)/1 var(--big); white-space: nowrap; } #frame b::before { content: ''; display: inline-block; width: 13px; height: 13px; border-radius: 50%; background: #ff3b4e; margin-right: 10px; animation: rec 1s infinite steps(2); } @keyframes rec { 50% { opacity: .15 } }
 #finder p { position: absolute; left: 0; right: 0; bottom: calc(var(--b) + 2.2vh); text-align: center; font-weight: 700; font-size: 16px; } #shot { position: absolute; left: 50%; transform: translateX(-50%); width: 74px; height: 74px; border-radius: 50%; background: #fff; border: 5px solid #0a0430; box-shadow: 0 0 0 4px #fff; animation: ready 1.2s infinite; } @keyframes ready { 50% { box-shadow: 0 0 0 9px rgba(255, 255, 255, .55) } }
 #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 7; } #flash.on { animation: flash .5s; } @keyframes flash { 0%, 12% { opacity: 1 } 100% { opacity: 0 } }
@@ -60,7 +62,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* the end of the world, and the card itself */
 #glitch { position: fixed; inset: 0; z-index: 5; pointer-events: none; background: repeating-conic-gradient(#ff00e1 0 25%, #000 0 50%) 0 0 / 96px 96px; animation: gl .5s steps(1) both; } @keyframes gl { 0% { opacity: 1; clip-path: inset(0 0 72% 0) } 14% { clip-path: inset(38% 0 22% 0) } 28% { opacity: 0 } 40% { opacity: 1; clip-path: inset(66% 34% 4% 0) } 55% { clip-path: inset(10% 0 80% 22%) } 68%, 100% { opacity: 0 } }
 #merry { bottom: calc(var(--b) + max(3.4vh, 18px)); padding: 0 12px; } #merry h1 { white-space: nowrap; font: 400 clamp(28px, 10.2vw, 84px)/1 var(--big); color: #ffe9b8; text-shadow: 0 3px 0 #7a2a12, 0 10px 40px rgba(0, 0, 0, .7); animation: rise .9s both; } #merry h1 + p { font: 400 clamp(25px, 7.4vw, 52px)/1.15 var(--big); text-shadow: 0 2px 0 #7a2a12, 0 8px 30px rgba(0, 0, 0, .7); margin-top: 2px; animation: rise .9s .35s both; } #merry button { pointer-events: auto; margin-top: 14px; background: #d6263c; color: #fff; font: 400 21px/1 var(--big); padding: 18px 30px; border-radius: 18px; box-shadow: 0 6px 0 #7f1120, inset 0 2px 0 rgba(255, 255, 255, .35); animation: rise .8s .9s both; } #merry button:active { translate: 0 4px; box-shadow: 0 2px 0 #7f1120; }
-#card { position: fixed; inset: 0; z-index: 8; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: linear-gradient(rgba(3, 20, 15, 0), rgba(3, 20, 15, .72) 30vh); transition: transform .7s cubic-bezier(.2, .9, .25, 1), opacity .4s; } #card.down { transform: translateY(100%); opacity: 0; pointer-events: none; visibility: hidden; transition: transform .5s, opacity .5s, visibility 0s .5s; }
+#card { position: fixed; inset: 0; z-index: 8; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: linear-gradient(rgba(3, 20, 15, 0), rgba(3, 20, 15, .72) 30vh); transition: transform .7s cubic-bezier(.2, .9, .25, 1), opacity .4s; } #card.down { transform: translateY(100%); opacity: 0; pointer-events: none; visibility: hidden; transition: transform .5s, opacity .5s, visibility 0s .5s; } #card:focus { outline: 0; } #hold { margin-top: 16px; }
 #card article { background: var(--paper); color: var(--ink); max-width: 620px; margin: 15vh auto 0; border-radius: 30px 30px 0 0; padding: 34px 22px calc(46px + var(--b)); font-size: 18px; font-weight: 500; } #card h1 { font: 400 clamp(35px, 10.4vw, 56px)/1.02 var(--big); text-wrap: balance; } #card h2 { font: 400 clamp(26px, 7.4vw, 36px)/1.08 var(--big); margin: 46px 0 14px; } #card p + p { margin-top: 14px; } #card .txt { margin-top: 18px; } #card img { display: block; width: 100%; height: auto; border-radius: 18px; } #card .hero { margin: 0 0 24px; }
 .love { font: 400 25px/1.15 var(--big); color: var(--pink); margin-top: 20px !important; }
 .notes { list-style: none; padding: 0; display: grid; gap: 14px; } .notes li { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: baseline; line-height: 1.35; font-weight: 600; } .notes b { font: 800 13px/1 var(--say); letter-spacing: .01em; background: var(--c); color: var(--k, #fff); padding: 7px 0; border-radius: 8px; text-align: center; }
@@ -70,7 +72,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .stars { display: flex; gap: 6px; } .stars button { width: 54px; height: 54px; padding: 4px; } .stars svg { width: 100%; height: 100%; fill: #eadbb8; transition: fill .15s, transform .3s cubic-bezier(.2, 1.8, .4, 1); } .stars.on svg { fill: var(--sun); transform: scale(1.08) rotate(6deg); }
 #rated { min-height: 1.5em; margin-top: 8px; font-weight: 700; } .credits { line-height: 1.75; font-weight: 600; } .credits em { font-style: normal; color: #7a6aa0; font-weight: 600; }
 #zoom { position: fixed; inset: 0; z-index: 10; background: rgba(8, 3, 30, .93); display: grid; place-items: center; padding: 14px; cursor: zoom-out; } #zoom img { max-width: 100%; max-height: 92vh; border-radius: 12px; }
-@media (min-aspect-ratio: 105/100) { #world { top: calc(var(--t) + 5vh); } #world.dev, #world.plan { top: auto; bottom: calc(var(--b) + 6vh); } #big { bottom: calc(var(--b) + max(11vh, 5.5vh + 70px)); } #big.top { top: 8vh; } #say { bottom: calc(var(--b) + max(13vh, 5.5vh + 62px)); } .low #say { bottom: auto; top: calc(var(--t) + 12px); } #big b { display: inline-block; margin: 0 .12em; font-size: min(12vw, 24vh); } #merry { bottom: calc(var(--b) + 4vh); } #merry h1 { font-size: min(7vw, 12vh); } #merry h1 + p { font-size: min(4vw, 7vh); } #merry button { margin-top: 12px; } #world h2 { font-size: min(11vw, 17vh); } #who div { gap: 12px; } }
+@media (min-aspect-ratio: 105/100) { #world { top: calc(var(--t) + 5vh); } #world.dev, #world.plan { top: auto; bottom: calc(var(--b) + 6vh); } #big { bottom: calc(var(--b) + max(11vh, 5.5vh + 70px)); } #big.top { top: 8vh; } #say { bottom: calc(var(--b) + max(13vh, 5.5vh + 62px)); } .low #say { bottom: auto; top: calc(var(--t) + 12px); } .debug #world.dev { bottom: calc(var(--b) + 44px); } .debug #hint { bottom: calc(var(--b) + 44px); } #big b { display: inline-block; margin: 0 .12em; font-size: min(12vw, 24vh); } #merry { bottom: calc(var(--b) + 4vh); } #merry h1 { font-size: min(7vw, 12vh); } #merry h1 + p { font-size: min(4vw, 7vh); } #merry button { margin-top: 12px; } #world h2 { font-size: min(11vw, 17vh); } #who div { gap: 12px; } }
 @media (max-height: 460px) { #who p { display: none; } #who small { display: none; } #for { display: none; } }
 @media (prefers-reduced-motion: reduce) { #hint span, #shot, #dark i { animation: none; } }
 </style>
@@ -79,7 +81,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 <canvas id="c" tabindex="0" aria-label="A tiny planet with four toy friends on it. Tap or press space to make them hop."></canvas>
 <main>
   <p id="for" class="over" hidden>A very small game for Justin &amp; Cece</p>
-  <div id="who" class="over" hidden><p class="fat">Who is playing?</p><div></div><small>One button. Sound on. <button id="just">Just the card, please</button></small></div>
+  <div id="who" class="over" hidden><p class="fat">Who’s playing?</p><div></div><small>Just tap. Sound on. <button id="just">Just the card, please</button></small></div>
   <div id="world" class="over" hidden></div>
   <div id="big" class="over fat" hidden></div>
   <div id="join" class="over" role="status"></div>
@@ -87,45 +89,79 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   <div id="hint" class="over"></div>
   <div id="mem" hidden aria-label="Memory card"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3.5A1.5 1.5 0 0 1 6.5 2H15l4 4v14.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20.5z" fill="#fff"/><path d="M8 4.5v4M11 4.5v4M14 4.5v4" stroke="#1c0b4a" stroke-width="1.7" stroke-linecap="round"/><path d="M12 18.6c-2.6-1.900-3.800-3-3.8-4.5 0-1.200.9-2 2-2 .8 0 1.400.4 1.800 1.100.4-.7 1-1.100 1.800-1.100 1.100 0 2 .8 2 2 0 1.500-1.200 2.6-3.8 4.5z" fill="#ff4f8e"/></svg><span>0 / 8</span></div>
   <button id="snd" aria-label="Sound off" hidden></button>
+  <div id="bar" aria-hidden="true" hidden></div>
   <div id="finder" hidden><div id="frame"><i></i><i></i><i></i><i></i><b>Photo mode</b></div><div id="shot"></div><p>Tap to take the photo</p></div>
   <div class="blade a"></div><div class="blade b"></div>
   <div id="merry" class="over" hidden><h1>Merry Christmas</h1><p>Justin &amp; Cece</p><button id="open">Open your card</button></div>
   <div id="flash"></div>
 </main>
-<section id="card" class="down" aria-label="The card">
+<section id="card" class="down" aria-label="The card" tabindex="-1">
   <article>
     <img class="hero" src="art/beach.webp" width="1080" height="1080" alt="The four of us on the beach in Thailand">
     <h1>Merry Christmas, Justin &amp; Cece</h1>
     <div class="txt">
-      <p>We met you two in Las Vegas, and our first time together was a few moments at EDC. Then we met again in Thailand and went island hopping. Then again in Mexico. Next there is a ship, and after that Colombia.</p>
+      <p>We met you two in Las Vegas, and it all started with a few moments at EDC. Then came an epic island hopping adventure in Thailand, and then the fun times in Mexico. Somewhere along the way you became our favorite couple to see the world with. Next up: a cruise, and after that Colombia.</p>
       <p>Some people send a Christmas card. You get a memory card, because you two keep filling ours.</p>
-      <p>Justin, yes, we know. Two levels are still grey boxes. Nobody can build those from here. The four of us have to go there first.</p>
+      <p>Justin, yes, we know. One level is gray boxes and one is only a drawing. We can’t finish them from here. The four of us have to go there first.</p>
+      <p>Cece, thank you for holding the camera. Half of the pictures in this card exist because of your arm.</p>
       <p class="love">We love you so much.<br>Svetlana &amp; James</p>
     </div>
     <h2>Memory card</h2>
-    <div class="slots" id="slots"></div>
-    <h2>Patch notes for 2027</h2>
+    <div class="slots" id="slots">
+      <button data-k="vegas" aria-label="Look at Las Vegas"><span><img src="art/vegas.webp" alt="" loading="lazy"></span><small>Las Vegas</small></button>
+      <button data-k="beach" aria-label="Look at Thailand, the beach"><span><img src="art/beach.webp" alt="" loading="lazy"></span><small>Thailand, the beach</small></button>
+      <button data-k="boat" aria-label="Look at Thailand, the boat"><span><img src="art/boat.webp" alt="" loading="lazy" style="object-position:18% 50%"></span><small>Thailand, the boat</small></button>
+      <button data-k="moon" aria-label="Look at Thailand, full moon"><span><img src="art/moon.webp" alt="" loading="lazy"></span><small>Thailand, full moon</small></button>
+      <button data-k="skulls" aria-label="Look at Mexico, the skeletons"><span><img src="art/skulls.webp" alt="" loading="lazy"></span><small>Mexico, the skeletons</small></button>
+      <button data-k="dinner" aria-label="Look at Mexico, dinner"><span><img src="art/dinner.webp" alt="" loading="lazy"></span><small>Mexico, dinner</small></button>
+      <figure class="none"><span>+</span><small>The cruise: empty slot</small></figure>
+      <figure class="none"><span>+</span><small>Colombia: empty slot</small></figure>
+    </div>
+    <h2>Patch notes for the next version</h2>
     <ul class="notes">
       <li style="--c:var(--leaf)"><b>New</b><span>The cruise. Ships soon.</span></li>
-      <li style="--c:var(--leaf)"><b>New</b><span>Colombia, right after the ship.</span></li>
+      <li style="--c:var(--leaf)"><b>New</b><span>Colombia, right after the cruise.</span></li>
       <li style="--c:var(--sea)"><b>Fixed</b><span>Going weeks without seeing you two.</span></li>
       <li style="--c:var(--grape)"><b>Balance</b><span>Justin&rsquo;s smile is still overpowered. No changes planned.</span></li>
-      <li style="--c:var(--grape)"><b>Balance</b><span>Svetlana finds the good light every single time. We checked. It is not a cheat.</span></li>
+      <li style="--c:var(--grape)"><b>Balance</b><span>Svetlana finds the good light every single time. We checked. It’s not a cheat.</span></li>
       <li style="--c:var(--pink)"><b>Known issue</b><span>James hangs off boats. Won&rsquo;t fix.</span></li>
-      <li style="--c:var(--sun);--k:var(--ink)"><b>By design</b><span>Cece takes the photo, so Cece is always the closest. Works as intended.</span></li>
+      <li style="--c:var(--sun);--k:var(--ink)"><b>By design</b><span>Cece takes the photo, so Cece is always closest to the camera. Working as intended.</span></li>
     </ul>
-    <h2>Your run</h2>
-    <div class="run" id="run"></div>
-    <button class="go" id="copy">Copy our picture for the chat</button>
-    <h2>Rate this game</h2>
-    <div class="stars" id="stars" role="group" aria-label="Rate this game"></div><p id="rated" role="status"></p>
+    <div data-played>
+      <h2>Your run</h2>
+      <div class="run" id="run"></div>
+      <button class="go" id="copy">Copy our picture for the chat</button>
+      <h2>Rate this game</h2>
+      <div class="stars" id="stars" role="group" aria-label="Rate this game"></div><p id="rated" role="status"></p>
+    </div>
     <h2>Credits</h2>
-    <p class="credits"><em>Players</em> Justin, Cece, Svetlana, James<br><em>Stunts</em> James<br><em>Photos</em> mostly Cece&rsquo;s arm<br><em>Level design</em> nobody planned any of this<br><em>Cheat code</em> up, up, down, down, left, right, left, right. Swipe it on the title screen.<br>No turtles were harmed. One was surprised.</p>
+    <p class="credits"><em>Players</em> Justin, Cece, Svetlana, James<br><em>Stunts</em> James<br><em>Camera</em> Cece&rsquo;s arm<br><em>Level design</em> nobody planned any of this<br><em>Cheat code</em> up, up, down, down, left, right, left, right. Swipe it on the title screen. No B, no A. This is a one button game.<br>No turtles were harmed. One was surprised.</p>
     <button class="go soft" id="again">Play again</button>
   </article>
 </section>
 <div id="zoom" hidden><img alt=""></div>
-<div id="dark"><p><i style="--c:#ff4f8e;--i:0"></i><i style="--c:#ffc93c;--i:1"></i><i style="--c:#8b4df0;--i:2"></i><i style="--c:#14b8c4;--i:3"></i></p></div>
-<script type="module" src="main.js"></script>
+<div id="dark"><p><i style="--c:#ff4f8e;--i:0"></i><i style="--c:#ffc93c;--i:1"></i><i style="--c:#8b4df0;--i:2"></i><i style="--c:#14b8c4;--i:3"></i></p><button id="slow" hidden>Slow connection. Open the card instead</button></div>
+<script>
+// The card works on its own, also when the game never arrives: main.js only opens it. Every layer over the game is one step for the back gesture of the phone
+var Card = { steps: 0, closes: false, played: false, sound: function () {}, closed: function () {} }, el = function (id) { return document.getElementById(id); };
+function layer() { try { history.pushState({ layer: 1 }, ''); Card.steps++; } catch (e) { Card.steps = 0; } }
+function shut() { if (!el('zoom').hidden) { el('zoom').hidden = true; return; } if (Card.closes) { Card.closes = false; el('card').classList.add('down'); el('snd').classList.remove('dim'); Card.closed(); } }
+function stepBack() { if (Card.steps > 0) history.back(); else shut(); }
+function letter(played, closes) {
+  el('dark').classList.add('gone'); el('card').classList.remove('down'); el('card').scrollTop = 0; el('card').focus({ preventScroll: true }); document.querySelector('[data-played]').hidden = !played;
+  el('again').textContent = played ? 'Play again' : 'Play the game'; Card.played = !!played; Card.closes = !!closes; if (closes) layer();
+}
+addEventListener('popstate', function () { Card.steps = Math.max(0, Card.steps - 1); shut(); });
+addEventListener('keydown', function (e) { if (e.key === 'Escape' && (Card.closes || !el('zoom').hidden)) stepBack(); });
+el('card').addEventListener('scroll', function () { el('snd').classList.toggle('dim', el('card').scrollTop > 90); }, { passive: true });
+el('slots').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; el('zoom').querySelector('img').src = 'art/' + b.dataset.k + '.webp'; el('zoom').hidden = false; layer(); });
+el('zoom').addEventListener('click', stepBack);
+el('again').addEventListener('click', function () { if (Card.closes && !Card.played) stepBack(); else location.reload(); });
+for (var i = 1; i < 6; i++) el('stars').insertAdjacentHTML('beforeend', '<button aria-label="' + i + ' of 5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.900 6.100 6.700.8-4.900 4.600 1.300 6.600L12 17l-6 3.300 1.300-6.600L2.400 9.100l6.700-.8z"/></svg></button>');
+el('stars').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var n = [].indexOf.call(el('stars').children, b) + 1; el('stars').classList.add('on'); Card.sound('star'); el('rated').textContent = n === 5 ? '5 out of 5. Thank you, very honest of you.' : 'You tapped ' + n + '. We counted 5. Small bug, great review.'; });
+el('slow').addEventListener('click', function () { letter(false, false); });
+setTimeout(function () { el('slow').hidden = false; }, 9000);
+</script>
+<script type="module" src="main.js" onerror="letter(false, false)"></script>
 </body>
 </html>

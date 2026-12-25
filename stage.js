@@ -1,14 +1,10 @@
-// The stage: one renderer, one scene, one camera, the light and the sky. Everything else hangs in here.
-// Units: a toy is about 1.1 tall. The four stand near (0, 0, 0), on top of a little planet of radius 9 whose middle is (0, -9, 0). You look from +z; x goes to the right, which is where the trip goes.
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js';
 export const R = 9, STEP = 2.7;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 export const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-// what each shot has to hold: the point it looks at, the side it looks from, and the width and height that must fit on any screen.
-// up moves the picture up (part of the screen height) to leave room underneath. land: other numbers for a lying screen
 export const SHOTS = {
-  title: { at: [0, 1.55, 0], from: [0, 0.14, 1], w: 4.5, h: 6.4, up: 0.03, land: { at: [0, 1.75, 0], h: 6.5, up: 0.05 } },
+  title: { at: [0, 1.55, 0], from: [0, 0.14, 1], w: 4.15, h: 6.4, up: 0.035, land: { at: [0, 1.75, 0], h: 6.5, up: 0.05 } },
   play: { at: [0.1, 1.25, 0], from: [0, 0.3, 1], w: 4.6, h: 7.0, up: 0.05, land: { at: [0.6, 1.35, 0], h: 5.0, up: 0.03 } },
   meet: { at: [0.12, 0.8, 0], from: [0, 0.16, 1], w: 4.3, h: 4.2, up: 0.05, land: { h: 3.4 } },
   near: { at: [0, 0.8, 0], from: [0, 0.16, 1], w: 3.0, h: 3.6, up: 0.04, land: { h: 3.0 } },
@@ -16,8 +12,6 @@ export const SHOTS = {
   ball: { at: [0, -9, 0], from: [0, 0.1, 1], w: 30, h: 40, up: 0.04, land: { h: 32 } },
 };
 
-// the light of every place. sky: top, middle, low (behind the planet's edge). key: colour, strength, where it comes from. fill: from above, from below, strength. rim: light edge on everything.
-// disc: a sun or a moon [x, y, size, glow] in screen heights from the middle, with its colour. stars 0..1. hall: how much the things around are mirrored
 export const MOODS = {
   title: { top: '#0a0430', mid: '#3a1079', low: '#ff4f9a', key: ['#ffe3f4', 2.1, [-3.5, 6, 6]], fill: ['#8a6bff', '#ff4fa0', 1.15], rim: ['#5ce8ff', 0.85], stars: 1, disc: [0, 0, 0, 0], sun: '#ffffff', hall: 0.7 },
   vegas: { top: '#07022a', mid: '#4a1192', low: '#ff3f8e', key: ['#ffd8f0', 1.9, [-3.5, 6, 6]], fill: ['#7f63ff', '#ff3d95', 1.15], rim: ['#4fe3ff', 1.0], stars: 0.9, disc: [0, 0, 0, 0], sun: '#ffffff', hall: 0.7 },
@@ -33,14 +27,12 @@ export const MOODS = {
 export const three = import(THREE_URL); three.catch(() => {});
 export async function makeStage(canvas, { dpr = 0, still = false } = {}) {
   const THREE = await three, phone = matchMedia('(pointer: coarse)').matches;
-  // colours stay as bright as they were chosen; only the brightest spots bend softly into white (Khronos neutral)
   const chunk = 'tonemapping_pars_fragment', was = 'vec3 CustomToneMapping( vec3 color ) { return color; }';
   THREE.ShaderChunk[chunk] = THREE.ShaderChunk[chunk].replace(was, 'vec3 CustomToneMapping( vec3 color ) { color *= toneMappingExposure; float x = min( color.r, min( color.g, color.b ) ), o = x < 0.08 ? x - 6.25 * x * x : 0.04; color -= o; float p = max( color.r, max( color.g, color.b ) ); if ( p < 0.76 ) return color; float d = 0.24, n = 1.0 - d * d / ( p + d - 0.76 ); color *= n / p; float g = 1.0 - 1.0 / ( 0.15 * ( p - n ) + 1.0 ); return mix( color, vec3( n ), g ); }');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: still });
   renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.autoClear = true;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(40, 1, 0.1, 600);
 
-  // ---- the sky: a picture behind everything, painted in screen heights, so it looks the same on every screen
   const C = (c) => new THREE.Color(c), U = { top: { value: C(0) }, mid: { value: C(0) }, low: { value: C(0) }, sun: { value: C(0) }, disc: { value: new THREE.Vector4() }, stars: { value: 0 }, size: { value: new THREE.Vector2(1, 1) }, time: { value: 0 }, pan: { value: 0 }, line: { value: 0.36 }, white: { value: 0 } };
   const sky = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new THREE.ShaderMaterial({
     uniforms: U, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 p; void main() { p = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 1.0, 1.0); }',
@@ -55,7 +47,6 @@ export async function makeStage(canvas, { dpr = 0, still = false } = {}) {
       }`.replace('#include <colorspace_fragment>', 'gl_FragColor = linearToOutputTexel(gl_FragColor);') }));
   sky.frustumCulled = false; sky.renderOrder = -1000; scene.add(sky);
 
-  // ---- what shiny things mirror: a bright softbox room
   const hall = () => {
     const s = new THREE.Scene(); s.background = C('#59607a'); const slab = (c, k, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: C(c).multiplyScalar(k) })); m.position.set(x, y, z); s.add(m); };
     slab('#ffffff', 7, 0, 8, 2, 7, 0.3, 4); slab('#fff1dd', 3.4, -8, 4, 5, 0.3, 6, 5); slab('#e3f0ff', 2.2, 8, 3, 5, 0.3, 5, 4); slab('#ffffff', 1.6, 0, 3, -9, 12, 3, 0.3); slab('#3d4152', 1, 0, -5, 0, 20, 0.3, 20);
@@ -63,7 +54,6 @@ export async function makeStage(canvas, { dpr = 0, still = false } = {}) {
   };
   scene.environment = hall(); const again = []; canvas.addEventListener('webglcontextrestored', () => { scene.environment = hall(); for (const f of again) f(); });
 
-  // ---- the light
   const key = new THREE.DirectionalLight(0xffffff, 2), fill = new THREE.HemisphereLight(0xffffff, 0x888888, 1), back = new THREE.DirectionalLight(0xffffff, 1);
   key.castShadow = true; key.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048); Object.assign(key.shadow.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -5, near: 1, far: 26 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03; key.shadow.radius = 5;
   back.position.set(1.5, 4.5, -7); scene.add(key, key.target, fill, back, back.target);
@@ -79,7 +69,6 @@ export async function makeStage(canvas, { dpr = 0, still = false } = {}) {
   }
   let mats = null; const refresh = () => { mats = new Set(); scene.traverse((o) => { for (const m of o.material ? [].concat(o.material) : []) if ('envMapIntensity' in m) { m.userData.env ??= m.envMapIntensity; mats.add(m); } }); scene.userData.hall = -1; };
 
-  // ---- the camera
   let W = 1, H = 1, A = 1;
   function frame(name) {
     const s0 = typeof name === 'string' ? SHOTS[name] : name; if (s0.p) return { p: V3(s0.p), l: V3(s0.l), fov: s0.fov, up: s0.up || 0 };      // a fixed camera
@@ -103,10 +92,9 @@ export async function makeStage(canvas, { dpr = 0, still = false } = {}) {
     get aspect() { return A; }, get tall() { return A < 1; }, get width() { return W; }, get height() { return H; }, get time() { return clock; },
     add(fn) { jobs.push(fn); return fn; }, back(fn) { again.push(fn); },
     size(w, h) { W = w; H = h; A = w / h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = A; U.size.value.set(w, h); },
-    ratio(v) { ratio = v; stage.size(W, H); }, get dpr() { return ratio; },
+    ratio(v) { ratio = v; stage.size(W, H); renderer.render(scene, camera); }, get dpr() { return ratio; },
     step(dt) { clock += dt; for (const j of jobs) j(dt, clock); shine(dt); moveCamera(dt); },
     draw() { renderer.render(scene, camera); },
-    // one picture in any size and with its own camera, returned as a canvas. The stage stays as it was
     photo(w, h, shot) {
       const keep = [W, H, ratio]; ratio = 1; stage.size(w, h); const f = shot.p ? { p: V3(shot.p), l: V3(shot.l), fov: shot.fov, up: 0 } : frame(shot); camera.position.copy(f.p); camera.up.set(0, 1, 0); camera.lookAt(f.l); camera.fov = f.fov; camera.setViewOffset(w, h, 0, f.up * h, w, h); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); renderer.render(scene, camera);
       const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(canvas, 0, 0, w, h); ratio = keep[2]; stage.size(keep[0], keep[1]); moveCamera(0); return c;
